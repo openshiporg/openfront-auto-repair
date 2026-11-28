@@ -118,6 +118,7 @@ const viewMappings = {
   [`@keystone-6/core/fields/types/relationship/views`]: `relationship`,
   [`@keystone-6/core/fields/types/json/views`]: `json`,
   [`@keystone-6/core/fields/types/timestamp/views`]: `timestamp`,
+  [`@keystone-6/core/fields/types/calendarDay/views`]: `calendarDay`,
   [`@keystone-6/core/fields/types/checkbox/views`]: `checkbox`,
   [`@keystone-6/core/fields/types/select/views`]: `select`,
   [`@keystone-6/core/fields/types/integer/views`]: `integer`,

@@ -181,6 +181,22 @@ const FIELD_FILTER_MAPPINGS: Record<string, {
       return { [fieldPath]: { [type]: value } }
     },
   },
+  calendarDay: {
+    types: {
+      equals: { label: 'Is exactly', initialValue: null },
+      not: { label: 'Is not exactly', initialValue: null },
+      lt: { label: 'Is before', initialValue: null },
+      gt: { label: 'Is after', initialValue: null },
+      empty: { label: 'Is empty', initialValue: null },
+      not_empty: { label: 'Is not empty', initialValue: null },
+    },
+    graphql: (fieldPath: string, fieldMeta: any) => ({ type, value }: { type: string; value: string }) => {
+      if (type === 'empty') return { [fieldPath]: { equals: null } }
+      if (type === 'not_empty') return { [fieldPath]: { not: { equals: null } } }
+      if (type === 'not') return { [fieldPath]: { not: { equals: value } } }
+      return { [fieldPath]: { [type]: value } }
+    },
+  },
   decimal: {
     types: {
       equals: { label: 'Is exactly', initialValue: null },
