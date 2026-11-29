@@ -31,7 +31,7 @@ export type RepairView = {
 /** An online booking that has not been checked in yet. */
 export type BookingView = { reference: string; when: string; shopName: string; shopPhone: string; vehicle: string; services: string[]; status: string; waiter: boolean }
 
-export type LookupState = { ok: boolean; message: string; repair?: RepairView; booking?: BookingView }
+export type LookupState = { ok: boolean; message: string; field?: 'roNumber' | 'phone'; repair?: RepairView; booking?: BookingView }
 
 const MISS = 'We could not find a repair or booking with that number and phone. Check the number, or call the shop.'
 
@@ -39,15 +39,16 @@ export async function checkRepair(_previous: LookupState, form: FormData): Promi
   const { ip } = await caller()
   if (limited('check-repair', ip, 8)) return { ok: false, message: 'Too many tries. Wait a minute and try again.' }
   const roNumber = String(form.get('roNumber') ?? '').trim().toUpperCase().slice(0, 40)
-  if (!roNumber) return { ok: false, message: 'Enter your repair order number or your booking reference.' }
   let hash = ''
   let e164 = ''
   try {
     e164 = normalizeContact('mobile', form.get('phone'))
     hash = contactHash('mobile', e164)
   } catch {
-    return { ok: false, message: 'Enter the phone number the shop has for you: 10 digits.' }
+    // Both problems are said together when both fields are wrong.
+    return { ok: false, field: roNumber ? 'phone' : 'roNumber', message: roNumber ? 'Enter the phone number the shop has for you: 10 digits.' : 'Enter your repair order number or booking reference, and the phone number the shop has for you (10 digits).' }
   }
+  if (!roNumber) return { ok: false, field: 'roNumber', message: 'Enter your repair order number or your booking reference.' }
 
   const db = storefrontDb()
   const onFile = async (customerId: string | null) => !!customerId && !!(await db.customerContact.findFirst({ where: { customerId, valueHash: hash, status: 'active' }, select: { id: true } }))

@@ -90,14 +90,14 @@ export function CheckRepair({ idPrefix = 'check', big = false }: { idPrefix?: st
   const [phone, setPhone] = React.useState('')
   return (
     <div>
-      <form action={action} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+      <form action={action} noValidate className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
         <div>
           <label htmlFor={`${idPrefix}-ro`} className="sr-only">Repair order number or booking reference</label>
-          <input id={`${idPrefix}-ro`} name="roNumber" value={ro} onChange={e => setRo(e.target.value)} className="sf-field sf-num" placeholder="RO or booking number" autoComplete="off" maxLength={40} required />
+          <input id={`${idPrefix}-ro`} name="roNumber" value={ro} onChange={e => setRo(e.target.value)} className="sf-field sf-num" placeholder="RO or booking number" autoComplete="off" maxLength={40} required aria-invalid={state.field === 'roNumber' || undefined} />
         </div>
         <div>
           <label htmlFor={`${idPrefix}-phone`} className="sr-only">Phone number on file</label>
-          <input id={`${idPrefix}-phone`} name="phone" value={phone} onChange={e => setPhone(e.target.value)} type="tel" inputMode="tel" className="sf-field sf-num" placeholder="Phone on file" autoComplete="tel" maxLength={30} required />
+          <input id={`${idPrefix}-phone`} name="phone" value={phone} onChange={e => setPhone(e.target.value)} type="tel" inputMode="tel" className="sf-field sf-num" placeholder="Phone on file" autoComplete="tel" maxLength={30} required aria-invalid={state.field === 'phone' || undefined} />
         </div>
         <button type="submit" className="sf-btn-line sf-label" disabled={pending}>{pending ? 'Checking' : 'Check'}</button>
       </form>

@@ -54,10 +54,23 @@ export function BookForm({ shops, services, initial, initialDays }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state])
 
+  // The confirmation replaces a long form, so bring it to the top of the screen; a refused submit goes to the first field to fix.
+  const done = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    if (state.ok && state.booked) {
+      done.current?.scrollIntoView({ block: 'start' })
+      done.current?.focus({ preventScroll: true })
+    } else if (state.errors) {
+      const el = document.getElementById(`book-${Object.keys(state.errors)[0]}`)
+      el?.scrollIntoView({ block: 'center' })
+      el?.focus({ preventScroll: true })
+    }
+  }, [state])
+
   if (state.ok && state.booked) {
     const b = state.booked
     return (
-      <div className="sf-panel sf-panel-accent px-5 py-6 lg:px-8" role="status">
+      <div ref={done} tabIndex={-1} className="sf-panel sf-panel-accent scroll-mt-24 px-5 py-6 outline-none lg:px-8" role="status">
         <h2 className="sf-display text-[28px] lg:text-[36px]">Appointment requested</h2>
         <p className="mt-2 text-[17px]">Your time is held. A service advisor at {b.shopName} confirms it with you by phone.</p>
         <dl className="sf-rows-soft mt-4 text-[17px]">
@@ -78,16 +91,19 @@ export function BookForm({ shops, services, initial, initialDays }: {
   // The day whose times are shown: the day of the chosen time.
   const day = days.find(d => d.times.some(t => t.iso === at)) ?? days[0]
   const zone = days[0]?.times[0]?.time.match(/[AP]M ([A-Z]{1,5})$/)?.[1] ?? ''
-  const bad = (field: string) => (state.field === field ? { 'aria-invalid': true as const } : {})
+  const errors = state.errors ?? {}
+  const bad = (field: string) => (errors[field] ? { 'aria-invalid': true as const, 'aria-describedby': `book-${field}-error` } : {})
+  const why = (field: string) => (errors[field] ? <p id={`book-${field}-error`} role="alert" className="sf-error mt-1 text-[15px]">{errors[field]}</p> : null)
 
   return (
-    <form action={action} className="sf-panel sf-panel-accent space-y-5 px-5 py-6 lg:px-8">
+    <form action={action} noValidate className="sf-panel sf-panel-accent space-y-5 px-5 py-6 lg:px-8">
       <input type="hidden" name="shopId" value={shop.id} />
       <input type="hidden" name="startsAt" value={at} />
 
       <div>
         <label htmlFor="book-vehicle" className="sf-label mb-1 block text-[16px]">Vehicle</label>
         <input id="book-vehicle" name="vehicle" value={typed.vehicle} onChange={type('vehicle')} className="sf-field" placeholder="Year, make, model or licence plate" autoComplete="off" maxLength={120} required {...bad('vehicle')} />
+        {why('vehicle')}
       </div>
 
       <div>
@@ -97,6 +113,7 @@ export function BookForm({ shops, services, initial, initialDays }: {
           {services.map(s => <option key={s.slug} value={s.slug}>{s.name}</option>)}
         </select>
         {chosen ? <p className="mt-1 text-[15px]">{chosen.priceLine}{chosen.description ? `. ${chosen.description}` : ''}</p> : null}
+        {why('service')}
       </div>
 
       {shops.length > 1 ? (
@@ -150,14 +167,16 @@ export function BookForm({ shops, services, initial, initialDays }: {
         <div>
           <label htmlFor="book-name" className="sf-label mb-1 block text-[16px]">Your name</label>
           <input id="book-name" name="name" value={typed.name} onChange={type('name')} className="sf-field" autoComplete="name" maxLength={120} required {...bad('name')} />
+          {why('name')}
         </div>
         <div>
           <label htmlFor="book-phone" className="sf-label mb-1 block text-[16px]">Phone</label>
           <input id="book-phone" name="phone" value={typed.phone} onChange={type('phone')} type="tel" inputMode="tel" className="sf-field sf-num" autoComplete="tel" maxLength={30} required {...bad('phone')} />
+          {why('phone')}
         </div>
       </div>
 
-      {state.message && state.field !== 'startsAt' ? <p role="alert" className="sf-error text-[16px]">{state.message}</p> : null}
+      {state.message && state.field !== 'startsAt' && Object.keys(errors).length !== 1 ? <p role="alert" className="sf-error text-[16px]">{state.message}</p> : null}
       <button type="submit" className="sf-btn sf-btn-wide !text-[20px]" disabled={pending || !at}>{pending ? 'Booking' : 'Book'}</button>
       <p className="text-[15px]">Booking holds your time. A service advisor confirms it with you by phone. No payment is taken now: you approve the estimate before any work starts.</p>
     </form>

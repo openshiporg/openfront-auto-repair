@@ -24,6 +24,8 @@ export type BookingState = {
   ok: boolean
   message: string
   field?: string
+  /** Every field that needs fixing, so the form can show them together. */
+  errors?: Record<string, string>
   booked?: { reference: string; when: string; shopName: string; shopPhone: string; service: string; kind: AppointmentKind; vehicle: string }
 }
 
@@ -52,16 +54,20 @@ export async function bookRepair(_previous: BookingState, form: FormData): Promi
   const startsAt = new Date(value('startsAt'))
   const kind = kindOf(value('kind'))
 
-  if (!vehicle) return { ok: false, field: 'vehicle', message: 'Tell us the vehicle: year, make and model, or the licence plate.' }
-  if (!service && !concern) return { ok: false, field: 'service', message: 'Choose a service, or describe what the vehicle needs.' }
-  if (Number.isNaN(startsAt.getTime())) return { ok: false, field: 'startsAt', message: 'Choose a time.' }
-  if (!name) return { ok: false, field: 'name', message: 'Enter your name.' }
+  // Everything wrong is reported in one go, so the customer fixes the form once.
+  const errors: Record<string, string> = {}
+  if (!vehicle) errors.vehicle = 'Tell us the vehicle: year, make and model, or the licence plate.'
+  if (!service && !concern) errors.service = 'Choose a service, or describe what the vehicle needs.'
+  if (Number.isNaN(startsAt.getTime())) errors.startsAt = 'Choose a time.'
+  if (!name) errors.name = 'Enter your name.'
   let phone = ''
   try {
     phone = normalizeContact('mobile', value('phone'))
   } catch {
-    return { ok: false, field: 'phone', message: 'Enter a phone number we can reach you on: 10 digits.' }
+    errors.phone = 'Enter a phone number we can reach you on: 10 digits.'
   }
+  const wrong = Object.keys(errors)
+  if (wrong.length) return { ok: false, field: wrong[0], errors, message: wrong.length === 1 ? errors[wrong[0]] : `${wrong.length} things need fixing before we can book. They are marked above.` }
 
   try {
     const made = await runInTransaction(storefrontDb(), uow => bookAppointment(uow, CUSTOMER, {
