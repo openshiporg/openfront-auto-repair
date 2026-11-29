@@ -220,7 +220,7 @@ export default async function RepairOrderPage({ params }: { params: Promise<{ id
         ) : null}
       </Section>
 
-      <BillingSection ro={ro} zone={zone} odometerHint={ro.odometerIn?.value ?? null} cardReady={/^(sk|rk)_test_/.test(process.env.STRIPE_SECRET_KEY ?? '')} />
+      <BillingSection ro={ro} zone={zone} odometerHint={ro.odometerIn?.value ?? null} cardReady={/^(sk|rk)_(test|live)_/.test(process.env.STRIPE_SECRET_KEY ?? '')} />
 
       {open ? (
         <Section title="Leave a callback for staff">
