@@ -1,6 +1,13 @@
 import { MARGIN, PdfDoc } from './pdf'
 import { usd } from './estimatePdf'
 
+/** "+19165550142" as it is printed for a customer: "(916) 555-0142". Anything else is printed as stored. */
+function printedPhone(value: string | null | undefined) {
+  const digits = String(value ?? '').replace(/\D/g, '')
+  const ten = digits.length === 11 && digits.startsWith('1') ? digits.slice(1) : digits
+  return ten.length === 10 ? `(${ten.slice(0, 3)}) ${ten.slice(3, 6)}-${ten.slice(6)}` : String(value ?? '')
+}
+
 /**
  * The invoice PDF, drawn from the finalized invoice rows and the disclosures frozen with them, so a
  * reprint years later reads the same. Money arrives as integer minor-unit strings.
@@ -40,7 +47,7 @@ export function renderInvoicePdf(inv: InvoiceDocument) {
   pdf.text(inv.invoiceNumber, right, 9, 'regular', 'right', 0.35)
   pdf.y += 12
   const address = [inv.shop?.addressLine1, [inv.shop?.city, inv.shop?.region].filter(Boolean).join(', '), inv.shop?.postalCode].filter(Boolean).join(' ')
-  pdf.text([address, inv.shop?.phone].filter(Boolean).join(' · '), MARGIN, 9, 'regular', 'left', 0.35)
+  pdf.text([address, printedPhone(inv.shop?.phone)].filter(Boolean).join(' · '), MARGIN, 9, 'regular', 'left', 0.35)
   pdf.text(`Repair order ${inv.roNumber}`, right, 9, 'regular', 'right', 0.35)
   pdf.y += 12
   pdf.text(inv.invoiceDate ? `Invoiced ${day(inv.invoiceDate)}${inv.dueDate ? ` · due ${day(inv.dueDate)}` : ''}` : '', right, 9, 'regular', 'right', 0.35)
