@@ -99,4 +99,11 @@ export function when(iso: string | null | undefined, tz = 'America/Los_Angeles',
   return new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: style === 'day' ? undefined : 'short', ...opts }).format(d)
 }
 
+/** "7:30 AM" for a stored "07:30". */
+export function clock(hhmm: string) {
+  const [h, m] = hhmm.split(':').map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return hhmm;
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
 export const label = (value: string | null | undefined) => (value || '').replaceAll('_', ' ')

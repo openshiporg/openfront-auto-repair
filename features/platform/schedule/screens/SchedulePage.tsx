@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { q } from '../../lib/server';
-import { hours, label, when } from '../../lib/format';
+import { clock, hours, label, when } from '../../lib/format';
 import { Page, Row, Empty, Status, Meta, Section, Tabs, Stat } from '../../components/ui';
 import { ActionButton } from '../../components/ActionButton';
 import { BookingForm } from './BookingForm';
@@ -58,7 +58,7 @@ export default async function SchedulePage({ searchParams }: { searchParams?: Pr
       </div>
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Stat name="Hours" value={open ? `${open.open}–${open.close}` : 'Closed'} />
+        <Stat name="Hours" value={open ? `${clock(open.open)}–${clock(open.close)}` : 'Closed'} />
         <Stat name="Drop-offs" value={`${dropoffs}${rules.max_dropoffs_per_day ? ` / ${String(rules.max_dropoffs_per_day)}` : ''}`} />
         <Stat name="Waiters" value={`${waiters}${rules.waiter_slots_per_hour ? ` (${String(rules.waiter_slots_per_hour)}/h)` : ''}`} />
         <Stat name="Bay time" value={`${hours(bayHours)}${rules.max_bay_hours_per_day ? ` / ${hours(Number(rules.max_bay_hours_per_day))}` : ''}`} />

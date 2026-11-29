@@ -25,7 +25,7 @@ export const OrganizationSettings = list({
     defaultTimeZone: text({ defaultValue: 'America/Los_Angeles', validation: { isRequired: true } }),
     customerSharing: select({ type: 'string', options: ['shared_all_shops', 'per_shop'].map(value => ({ label: value.replaceAll('_', ' '), value })), defaultValue: 'shared_all_shops', validation: { isRequired: true }, ...readOnly, ui: { ...readOnly.ui, description: 'Cross-shop visibility of customers. Changed through maker-checker.' } }),
     retentionYearsOverride: integer({ ...readOnly, validation: { min: 1, max: 30 }, ui: { ...readOnly.ui, description: 'Used when longer than the jurisdiction rule (CA: 4 years). Changed through maker-checker.' } }),
-    strictAgentOwnerSoD: checkbox({ ...readOnly, defaultValue: true, ui: { ...readOnly.ui, description: "An agent's owner can't approve what the agent proposed." } }),
+    strictAgentOwnerSoD: checkbox({ ...readOnly, label: 'Agent owner cannot approve its own proposals', defaultValue: true, ui: { ...readOnly.ui, description: "An agent's owner can't approve what the agent proposed." } }),
     version: versionField(),
     ...trackingFields,
   },

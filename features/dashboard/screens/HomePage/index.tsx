@@ -143,7 +143,7 @@ export async function HomePage() {
         {enhancedLists.length ? <details className="group mb-4">
           <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground [&::-webkit-details-marker]:hidden">
             <ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90" />
-            All records ({enhancedLists.length} lists)
+            All records
           </summary>
 
           <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2 md:gap-4">

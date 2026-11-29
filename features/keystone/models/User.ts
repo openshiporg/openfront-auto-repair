@@ -85,7 +85,7 @@ export const User = list({
     }),
     title: text(),
     memberships: relationship({ ref: 'ShopMembership.user', many: true, access: { create: permissions.canManagePeople, update: permissions.canManagePeople } }),
-    mfaEnrolled: checkbox({ defaultValue: false, access: { create: () => false, update: () => false } }),
+    mfaEnrolled: checkbox({ label: 'Two-step sign-in set up', defaultValue: false, access: { create: () => false, update: () => false } }),
     accessExpiresAt: timestamp({
       access: { create: permissions.canManagePeople, update: permissions.canManagePeople },
       ui: { description: 'Time-boxed access for auditors and guests.' },
