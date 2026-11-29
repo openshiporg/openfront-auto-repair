@@ -83,6 +83,8 @@ function realGateway(secret: string): StripeGateway {
         success_url: input.successUrl, cancel_url: input.cancelUrl, expires_at: Math.floor(Date.now() / 1000) + 3600,
         line_items: [{ quantity: 1, price_data: { currency: input.currency.toLowerCase(), unit_amount: input.amountMinor.toString(), product_data: { name: input.description } } }],
         metadata: input.metadata, payment_intent_data: { metadata: input.metadata, description: input.description },
+        // No pre-ticked "save my information" box: with it the customer has to give a mobile number, or untick it, before paying.
+        wallet_options: { link: { display: 'never' } },
       }, input.idempotencyKey)
       return toSession(s)
     },

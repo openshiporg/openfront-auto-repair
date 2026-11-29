@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
   // typescript: {
   //   ignoreBuildErrors: true,
   // },
+  // Browsers ask for /favicon.ico whatever the page says; the icon is the SVG.
+  async rewrites() {
+    return [{ source: '/favicon.ico', destination: '/favicon.svg' }];
+  },
   images: {
     remotePatterns: [
       {
