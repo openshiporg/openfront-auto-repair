@@ -3,7 +3,7 @@ import { calendarDay, integer, json, relationship, timestamp, virtual } from '@k
 import { lifecycle, minor, readOnly, systemChoice, systemText, versionField } from './domainFields'
 import { governed, shopScoped } from './listAccess'
 import { trackingFields } from './trackingFields'
-import { zonedDate } from '../../../lib/zonedTime'
+import { arStageOf } from '../lib/arStage'
 
 /*
  * Invoicing, payments and day close (SCHEMA §11; STATE-MACHINES §12, §14). Every list is governed: the
@@ -59,14 +59,10 @@ export const Invoice = list({
       field: graphql.field({
         type: graphql.String,
         async resolve(item: any, _args: unknown, context: any) {
-          if (item.status === 'paid' || item.status === 'credited' || BigInt(item.balanceMinor ?? 0) <= 0n) return 'settled'
-          if (!item.dueDate) return 'current'
-          // The due day is a day on the shop's own calendar: owed through the end of that day there, not in UTC.
+          const settled = arStageOf(item, null)
+          if (settled === 'settled' || !item.dueDate) return settled
           const shop = item.shopId ? await context.sudo().db.Shop.findOne({ where: { id: item.shopId } }) : null
-          const today = zonedDate(shop?.timeZone || 'America/Los_Angeles', Date.now())
-          const due = new Date(item.dueDate).toISOString().slice(0, 10)
-          const days = Math.round((Date.parse(`${due}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000)
-          return days < 0 ? 'overdue' : days <= 3 ? 'due_soon' : 'current'
+          return arStageOf(item, shop?.timeZone)
         },
       }),
     }),
