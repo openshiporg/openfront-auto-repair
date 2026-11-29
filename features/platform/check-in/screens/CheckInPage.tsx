@@ -3,12 +3,14 @@ import { q, orgTimeZone } from '../../lib/server';
 import { when, label } from '../../lib/format';
 import { Page, Row, Empty, Meta, Section, Status } from '../../components/ui';
 import { CheckInForm } from './CheckInForm';
+import { ActionButton, pillClass } from '../../components/ActionButton';
 
 type Appointment = {
   id: string; reference: string; startsAt: string; kind: string; status: string; concernText: string; requestedServices: string[] | null;
   shop: { id: string; code: string; name: string; timeZone: string } | null;
   customer: { id: string; displayName: string; contacts: { id: string; kind: string; label: string }[] } | null;
   vehicle: { id: string; label: string; vin: string; lastOdometer: number | null; lastOdometerUnit: string; recallChecks: { campaignCount: number; parkItAny: boolean }[] } | null;
+  checkIn?: { id: string; reference: string; recallWarning: { count: number; doNotDrive: boolean } | null; repairOrder: { id: string; roNumber: string } | null } | null;
 };
 type Law = { requireOdometerIn: boolean; requireSignedWorkOrder: boolean; replacedPartsOfferRequired: boolean; replacedPartsOfferText: string; requiredNotices: { key: string; text: string; where: string }[] | null; pack: { code: string; name: string; verified: boolean } | null };
 
@@ -26,11 +28,13 @@ export default async function CheckInPage({ searchParams }: { searchParams?: Pro
   const until = new Date(Date.now() + 4 * 86_400_000).toISOString();
   const data = await q<{ due: Appointment[]; selected?: Appointment | null; recent: { id: string; reference: string; at: string; signerName: string; signedAt: string | null; shop: { name: string } | null; customer: { displayName: string } | null; vehicle: { label: string } | null; recallWarning: { count: number; doNotDrive: boolean } | null }[] }>(`query(${params.appointment ? '$id: ID!, ' : ''}$since: DateTime!, $until: DateTime!) {
     due: appointments(where: { status: { in: ["requested", "confirmed"] }, startsAt: { gte: $since, lte: $until }, customer: { id: { not: null } } }, orderBy: { startsAt: asc }, take: 30) { ${APPOINTMENT} }
-    ${params.appointment ? `selected: appointment(where: { id: $id }) { ${APPOINTMENT} }` : ''}
+    ${params.appointment ? `selected: appointment(where: { id: $id }) { ${APPOINTMENT} checkIn { id reference recallWarning repairOrder { id roNumber } } }` : ''}
     recent: checkIns(orderBy: { at: desc }, take: 8) { id reference at signerName signedAt shop { name } customer { displayName } vehicle { label } recallWarning }
   }`, { ...(params.appointment ? { id: params.appointment } : {}), since, until });
 
   const a = data.selected && ['requested', 'confirmed'].includes(data.selected.status) ? data.selected : null;
+  // Just checked in: the page reloads after the save, so the confirmation is shown from the record, not from the form.
+  const arrived = !a && data.selected?.status === 'arrived' && data.selected.checkIn ? data.selected : null;
   let law: Law | null = null;
   if (a?.shop) {
     const l = await q<{ shop: { jurisdictionPolicy: Law | null } | null }>(`query($id: ID!) { shop(where: { id: $id }) { jurisdictionPolicy { requireOdometerIn requireSignedWorkOrder replacedPartsOfferRequired replacedPartsOfferText requiredNotices pack { code name verified } } } }`, { id: a.shop.id });
@@ -50,6 +54,20 @@ export default async function CheckInPage({ searchParams }: { searchParams?: Pro
             appointment={{ id: a.id, shopId: a.shop.id, customerId: a.customer.id, customerName: a.customer.displayName, vehicleId: a.vehicle.id, vehicleLabel: a.vehicle.label, vin: a.vehicle.vin, lastOdometer: a.vehicle.lastOdometer, unit: a.vehicle.lastOdometerUnit || 'mi', concern: a.concernText, services: a.requestedServices ?? [], waiter: a.kind === 'waiter', contacts: a.customer.contacts.filter(c => c.kind !== 'landline').map(c => ({ id: c.id, channel: c.kind === 'email' ? 'email' : 'sms', label: c.kind === 'email' ? 'Email' : 'Text messages' })), timeZone: a.shop.timeZone, recall: a.vehicle.recallChecks[0] ?? null }}
             law={{ requireOdometerIn: law?.requireOdometerIn ?? true, requireSignedWorkOrder: law?.requireSignedWorkOrder ?? true, notices: (law?.requiredNotices ?? []).filter(n => n.where === 'work_order').map(n => n.text), replacedPartsOfferText: law?.replacedPartsOfferRequired ? law.replacedPartsOfferText : '' }}
           />
+        </Section>
+      ) : arrived?.checkIn ? (
+        <Section title={`${arrived.reference} · ${arrived.shop?.name ?? ''}`}>
+          <div className="space-y-3 rounded-lg border p-4" role="status">
+            <p className="text-lg font-semibold">Checked in: {arrived.checkIn.reference}</p>
+            <p className="text-sm">{arrived.customer?.displayName} · {arrived.vehicle?.label}. The signed work order is stored with the check-in.</p>
+            {arrived.checkIn.recallWarning ? <p className={`text-sm font-medium ${arrived.checkIn.recallWarning.doNotDrive ? 'text-red-600' : 'text-amber-600'}`}>Tell the customer: {arrived.checkIn.recallWarning.count} possible recall{arrived.checkIn.recallWarning.count === 1 ? '' : 's'} on this vehicle{arrived.checkIn.recallWarning.doNotDrive ? ', including one that says do not drive or park outside' : ''}.</p> : null}
+            <div className="flex flex-wrap gap-2">
+              {arrived.checkIn.repairOrder
+                ? <Link className={pillClass} href={`/dashboard/platform/repair-orders/${arrived.checkIn.repairOrder.id}`}>Go to {arrived.checkIn.repairOrder.roNumber}</Link>
+                : <ActionButton op="openShopRepairOrder" vars={{ input: { checkInId: arrived.checkIn.id } }} goTo="/dashboard/platform/repair-orders/{id}" className="bg-primary text-primary-foreground">Open repair order</ActionButton>}
+              <Link className={pillClass} href="/dashboard/platform/check-in">Next customer</Link>
+            </div>
+          </div>
         </Section>
       ) : (
         <Section title="Due in (the next 4 days)">
