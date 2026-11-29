@@ -111,6 +111,11 @@ test('form errors show Keystone validation text, never Prisma, stack or GraphQL 
     { message: 'synthetic-password', extensions: { code: 'FORBIDDEN' } },
     { message: 'connect ECONNREFUSED postgres://user:pw@db', extensions: { code: 'INTERNAL_SERVER_ERROR' } },
   ]) assert.equal(of(leak), PUBLIC_REQUEST_ERROR);
+  // A shop command's business rule reaches the person; the same code without the mark, or with driver text, does not.
+  assert.equal(of({ message: 'The promised time must be later than now.', extensions: { code: 'INVALID_INPUT', field: 'promisedAt', forThePerson: true } }),
+    'The promised time must be later than now.');
+  assert.equal(of({ message: 'synthetic-secret', extensions: { code: 'INVALID_INPUT' } }), PUBLIC_REQUEST_ERROR);
+  assert.equal(of({ message: 'Invalid `prisma.checkIn.create()` invocation', extensions: { code: 'INVALID_INPUT', forThePerson: true } }), PUBLIC_REQUEST_ERROR);
   assert.equal(publicGraphQLErrorMessage(new Error('synthetic')), PUBLIC_REQUEST_ERROR);
 });
 

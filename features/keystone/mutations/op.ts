@@ -12,7 +12,7 @@ export const op = <A, R>(fn: (root: unknown, args: A, context: any) => Promise<R
     if (error instanceof GraphQLError) throw error
     if (isDomainError(error)) {
       const details = Object.fromEntries(Object.entries(error.details).filter(([key]) => SAFE_DETAIL_KEYS.has(key)))
-      throw new GraphQLError(error.message, { extensions: { code: error.code, ...details } })
+      throw new GraphQLError(error.message, { extensions: { code: error.code, ...details, forThePerson: true } })
     }
     const message = typeof error?.message === 'string' ? error.message : ''
     console.error('Operation failed:', message.slice(0, 300).replace(/postgres(ql)?:\/\/\S+/g, '<url>'))

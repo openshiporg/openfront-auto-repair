@@ -52,7 +52,9 @@ export function publicGraphQLErrorMessage(error: unknown): string {
       if (names?.length) messages.push(`A record with this ${names.join(' and ')} already exists.`);
       continue;
     }
-    if (typeof code !== 'string' || !USER_FACING_CODES.has(code)) continue;
+    // Shop commands mark their business-rule failures (odometer, signature, PO required ...) as written for the person.
+    const forThePerson = entry?.extensions?.forThePerson === true;
+    if (!forThePerson && (typeof code !== 'string' || !USER_FACING_CODES.has(code))) continue;
     const cleaned = cleanMessage(message);
     if (cleaned) messages.push(cleaned);
   }
