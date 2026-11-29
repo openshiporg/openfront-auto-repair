@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { checkRepair, type LookupState, type RepairView } from '../actions/lookup'
+import { checkRepair, type BookingView, type LookupState, type RepairView } from '../actions/lookup'
 import { jobStatus, money, repairStatus } from '../lib/format'
 
 const START: LookupState = { ok: false, message: '' }
@@ -50,7 +50,34 @@ export function RepairStatus({ repair, big = false }: { repair: RepairView; big?
 
       {repair.balanceMinor ? (
         <p className="mt-3 text-[16px]">Balance due <span className="sf-num">{money(repair.balanceMinor)}</span>. Pay on the invoice link we sent, or at the counter.</p>
+      ) : repair.paid ? (
+        <p className="sf-note mt-3 text-[16px]">Paid in full. Thank you. Your invoice link still opens the invoice and its PDF.</p>
       ) : null}
+    </div>
+  )
+}
+
+const BOOKING_STATUS: Record<string, string> = {
+  requested: 'Requested. Your time is held and a service advisor will call to confirm it.',
+  confirmed: 'Confirmed. We will see you then.',
+  arrived: 'Checked in. Your vehicle is at the shop.',
+  no_show: 'Missed. Call the shop to pick a new time.',
+  cancelled: 'Cancelled.',
+}
+
+/** An online booking before the car is at the shop: when, where, what for, and where it stands. */
+export function BookingStatus({ booking, big = false }: { booking: BookingView; big?: boolean }) {
+  return (
+    <div aria-live="polite">
+      <p className={`sf-label ${big ? 'text-[24px]' : 'text-[20px] lg:text-[24px]'}`}>{[booking.vehicle, booking.reference].filter(Boolean).join(' · ')}</p>
+      <p className="text-[16px]">{BOOKING_STATUS[booking.status] ?? booking.status}</p>
+      <dl className="sf-rows-soft mt-3 text-[16px]">
+        <div className="flex justify-between gap-4 py-2"><dt className="sf-label">When</dt><dd className="text-right">{booking.when}</dd></div>
+        <div className="flex justify-between gap-4 py-2"><dt className="sf-label">Where</dt><dd className="text-right">{booking.shopName}</dd></div>
+        {booking.services.length ? <div className="flex justify-between gap-4 py-2"><dt className="sf-label">Service</dt><dd className="break-words text-right">{booking.services.join(', ')}</dd></div> : null}
+        <div className="flex justify-between gap-4 py-2"><dt className="sf-label">At the shop</dt><dd className="text-right">{booking.waiter ? 'Wait at the shop' : 'Drop off'}</dd></div>
+      </dl>
+      <p className="mt-3 text-[15px]">Need to change it?{booking.shopPhone ? <> Call <span className="sf-num">{booking.shopPhone}</span> with your reference.</> : ' Call the shop with your reference.'}</p>
     </div>
   )
 }
@@ -65,8 +92,8 @@ export function CheckRepair({ idPrefix = 'check', big = false }: { idPrefix?: st
     <div>
       <form action={action} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
         <div>
-          <label htmlFor={`${idPrefix}-ro`} className="sr-only">Repair order number</label>
-          <input id={`${idPrefix}-ro`} name="roNumber" value={ro} onChange={e => setRo(e.target.value)} className="sf-field sf-num" placeholder="RO number" autoComplete="off" maxLength={40} required />
+          <label htmlFor={`${idPrefix}-ro`} className="sr-only">Repair order number or booking reference</label>
+          <input id={`${idPrefix}-ro`} name="roNumber" value={ro} onChange={e => setRo(e.target.value)} className="sf-field sf-num" placeholder="RO or booking number" autoComplete="off" maxLength={40} required />
         </div>
         <div>
           <label htmlFor={`${idPrefix}-phone`} className="sr-only">Phone number on file</label>
@@ -77,9 +104,11 @@ export function CheckRepair({ idPrefix = 'check', big = false }: { idPrefix?: st
       {state.message ? <p role="alert" className="sf-error mt-2 text-[15px]">{state.message}</p> : null}
       {state.repair ? (
         <div className="mt-4"><RepairStatus repair={state.repair} big={big} /></div>
+      ) : state.booking ? (
+        <div className="mt-4"><BookingStatus booking={state.booking} big={big} /></div>
       ) : (
         <p className="mt-3 text-[15px] lg:text-[16px]">
-          Enter the repair order number from your work order and the phone number we have for you. You will see the inspection results, the estimate job by job, and where the repair stands.
+          Enter the repair order number from your work order, or the reference from your online booking, and the phone number we have for you. You will see your appointment, or the inspection results, the estimate job by job, and where the repair stands.
         </p>
       )}
     </div>

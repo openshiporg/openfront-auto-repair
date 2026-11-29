@@ -69,6 +69,7 @@ export function BookForm({ shops, services, initial, initialDays }: {
           <div className="flex justify-between gap-4 py-2"><dt className="sf-label">At the shop</dt><dd className="text-right">{b.kind === 'waiter' ? 'Wait at the shop' : 'Drop off'}</dd></div>
         </dl>
         <p className="mt-4 text-[16px]">Need to change it?{b.shopPhone ? <> Call <span className="sf-num">{b.shopPhone}</span> with your reference.</> : ' Call the shop with your reference.'}</p>
+        <p className="mt-2 text-[16px]">Keep the reference: <Link href="/check" className="sf-accent">Check my repair</Link> shows this booking with it and your phone number.</p>
         <p className="mt-5"><Link href="/" className="sf-btn-line">Back to the home page</Link></p>
       </div>
     )
