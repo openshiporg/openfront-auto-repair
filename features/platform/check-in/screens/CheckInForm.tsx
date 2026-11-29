@@ -15,15 +15,24 @@ type Props = {
   law: { requireOdometerIn: boolean; requireSignedWorkOrder: boolean; notices: string[]; replacedPartsOfferText: string };
 };
 
-/** Today in the shop's zone at hh:mm, as an instant. */
-const localToday = (timeZone: string, hhmm: string) => wallClockInstant(timeZone, zonedDate(timeZone, Date.now()), hhmm).toISOString();
+/** The usual promise (noon for a waiter, 5 PM otherwise) on the first shop day it is still ahead: today, or tomorrow once it has passed. */
+function usualPromise(timeZone: string, waiter: boolean) {
+  const time = waiter ? '12:00' : '17:00';
+  const today = zonedDate(timeZone, Date.now());
+  if (wallClockInstant(timeZone, today, time).getTime() > Date.now() + 30 * 60_000) return { day: today, time, today };
+  return { day: zonedDate(timeZone, wallClockInstant(timeZone, today, '12:00').getTime() + 24 * 3_600_000), time, today };
+}
 
 export function CheckInForm({ appointment: a, law }: Props) {
   const concernsSeed = [a.concern, ...a.services].filter(Boolean).join('\n');
   const [concerns, setConcerns] = React.useState(concernsSeed);
   const [odometer, setOdometer] = React.useState('');
   const [overrideReason, setOverrideReason] = React.useState('');
-  const [promised, setPromised] = React.useState(a.waiter ? '12:00' : '17:00');
+  const [usual] = React.useState(() => usualPromise(a.timeZone, a.waiter));
+  const [promisedDay, setPromisedDay] = React.useState(usual.day);
+  const [promised, setPromised] = React.useState(usual.time);
+  const promisedAt = /^\d{4}-\d{2}-\d{2}$/.test(promisedDay) && /^\d{2}:\d{2}$/.test(promised) ? wallClockInstant(a.timeZone, promisedDay, promised) : null;
+  const promisedPast = promisedAt !== null && promisedAt.getTime() <= Date.now();
   const [keyTag, setKeyTag] = React.useState('');
   const [transport, setTransport] = React.useState('none');
   const [signerName, setSignerName] = React.useState(a.customerName);
@@ -40,7 +49,7 @@ export function CheckInForm({ appointment: a, law }: Props) {
     return (
       <div className="space-y-3 rounded-lg border p-4">
         <p className="text-lg font-semibold">Checked in: {save.result.reference}</p>
-        <p className="text-sm">The signed work order is stored with the check-in. The repair order opens from it in the next phase.</p>
+        <p className="text-sm">The signed work order is stored with the check-in. Open the repair order from the check-in list when the vehicle goes to a bay.</p>
         {save.result.recallWarning ? <p className={`text-sm font-medium ${save.result.recallWarning.doNotDrive ? 'text-red-600' : 'text-amber-600'}`}>Tell the customer: {save.result.recallWarning.count} possible recall{save.result.recallWarning.count === 1 ? '' : 's'} for this model{save.result.recallWarning.doNotDrive ? ', including a park-outside or do-not-drive warning' : ''}.</p> : null}
         <Link className={pillClass} href="/dashboard/platform/check-in">Next customer</Link>
       </div>
@@ -56,7 +65,7 @@ export function CheckInForm({ appointment: a, law }: Props) {
           input: {
             shopId: a.shopId, appointmentId: a.id, customerId: a.customerId, vehicleId: a.vehicleId, concerns: lines,
             odometer: odometer ? { value: Number(odometer), unit: a.unit, overrideReason: lower ? overrideReason : undefined } : undefined,
-            promisedAt: localToday(a.timeZone, promised), waiter: a.waiter, keyTag, transportationNeed: transport, contactPreference: 'sms',
+            promisedAt: promisedAt?.toISOString(), waiter: a.waiter, keyTag, transportationNeed: transport, contactPreference: 'sms',
             signature: strokes.length ? { method: 'in_person', signerName, strokes } : undefined,
             consents: a.contacts.map(c => ({ contactId: c.id, channel: c.channel, ...(ticks[c.id] ?? {}) })).filter(c => c.transactional || c.marketing),
           },
@@ -83,9 +92,13 @@ export function CheckInForm({ appointment: a, law }: Props) {
           <label className={labelClass}>Odometer in ({a.unit}){law.requireOdometerIn ? ' · required' : ''}
             <input inputMode="numeric" required={law.requireOdometerIn} className={`${inputClass} font-mono`} placeholder={a.lastOdometer !== null ? `last ${a.lastOdometer.toLocaleString('en-US')}` : ''} value={odometer} onChange={e => setOdometer(e.target.value.replace(/\D/g, '').slice(0, 7))} />
           </label>
-          <label className={labelClass}>Promised today at
+          <label className={labelClass}>Promised day
+            <input type="date" required min={usual.today} className={inputClass} value={promisedDay} onChange={e => setPromisedDay(e.target.value)} />
+          </label>
+          <label className={labelClass}>Promised time
             <input type="time" required className={inputClass} value={promised} onChange={e => setPromised(e.target.value)} />
           </label>
+          {promisedPast ? <p role="alert" className="text-sm text-red-600 sm:col-span-2">That time has already passed. Pick a later time or another day.</p> : null}
           {lower ? (
             <label className={`${labelClass} sm:col-span-2`}>Lower than the last reading. Why?
               <input required className={inputClass} value={overrideReason} onChange={e => setOverrideReason(e.target.value)} />
@@ -126,7 +139,7 @@ export function CheckInForm({ appointment: a, law }: Props) {
       </div>
 
       <FormError error={save.error} />
-      <button type="submit" disabled={save.pending || (law.requireSignedWorkOrder && !strokes.length)} className={`${pillClass} bg-primary text-primary-foreground`}>{save.pending ? 'Checking in' : 'Check in vehicle'}</button>
+      <button type="submit" disabled={save.pending || promisedPast || (law.requireSignedWorkOrder && !strokes.length)} className={`${pillClass} bg-primary text-primary-foreground`}>{save.pending ? 'Checking in' : 'Check in vehicle'}</button>
     </form>
   );
 }
