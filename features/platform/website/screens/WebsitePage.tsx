@@ -28,7 +28,7 @@ export default async function WebsitePage() {
   return (
     <Page title="Price list & website">
       <p className="max-w-2xl text-sm text-muted-foreground">
-        What customers see at <Link className="underline" href="/" target="_blank">your website</Link>: your shops, your services and their prices. Changes show there as soon as you save.
+        What customers see at <Link className="tap-link underline" href="/" target="_blank">your website</Link>: your shops, your services and their prices. Changes show there as soon as you save.
         {anyPublished ? '' : ' No shop is marked to show yet, so the website shows every active shop.'}
       </p>
       {d.shops.length ? d.shops.map(shop => {

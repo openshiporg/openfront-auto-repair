@@ -86,7 +86,7 @@ export const Cell = ({ field, item }: { field: any; item: any }) => {
       {displayItems.map((item: any, index: number) => (
         <Fragment key={item.id}>
           {!!index ? ", " : ""}
-          <Link href={`${basePath}/${list?.path || ''}/${item.id}`}>
+          <Link className="tap-link" href={`${basePath}/${list?.path || ''}/${item.id}`}>
             {item.label || item.id}
           </Link>
         </Fragment>

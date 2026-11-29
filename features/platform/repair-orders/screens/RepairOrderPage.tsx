@@ -132,7 +132,7 @@ export default async function RepairOrderPage({ params }: { params: Promise<{ id
   return (
     <Page title={ro.roNumber} crumbs={[{ label: 'Repair orders', href: '/dashboard/platform/repair-orders' }]}>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <Stat name="Customer" value={<Link className="underline-offset-2 hover:underline" href={`/dashboard/platform/customers?q=${encodeURIComponent(ro.customer?.displayName ?? '')}`}>{ro.customer?.displayName}</Link>} />
+        <Stat name="Customer" value={<Link className="tap-link underline-offset-2 hover:underline" href={`/dashboard/platform/customers?q=${encodeURIComponent(ro.customer?.displayName ?? '')}`}>{ro.customer?.displayName}</Link>} />
         <Stat name="Vehicle" value={<span className="text-base">{ro.vehicle?.label}</span>} />
         <Stat name="Stage" value={<span className="text-base">{BOARD_LABELS[ro.boardStage] ?? label(ro.boardStage)}</span>} />
         <Stat name="Promised" value={<span className={`text-base ${risk === 'late' ? 'text-red-600' : risk === 'due_soon' ? 'text-amber-600' : ''}`}>{ro.promisedAt ? when(ro.promisedAt, zone) : 'Not set'}{risk === 'late' ? ' (late)' : ''}</span>} />
