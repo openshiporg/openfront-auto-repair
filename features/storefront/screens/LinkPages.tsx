@@ -176,12 +176,19 @@ export async function InvoicePage({ token, returned }: { token: string; returned
         </dl>
         <div className="mt-5">
           {owed <= 0n ? (
-            <p role="status" className="sf-note text-[17px]">{returned === 'paid' ? 'Thank you. Your payment went through and this invoice is paid.' : 'This invoice is paid. Thank you.'}</p>
+            <>
+              <p role="status" className="sf-note text-[17px]">{returned === 'paid' ? 'Thank you. Your payment went through and this invoice is paid.' : 'This invoice is paid. Thank you.'}</p>
+              <p className="mt-2 text-[16px]">This link is your receipt: it keeps showing this invoice as paid.</p>
+            </>
           ) : v.canPayByCard ? (
             <PayByCard token={token} balance={money(v.totals.balanceMinor)} returned={returned} inProgress={v.paymentInProgress} />
           ) : (
             <p className="sf-note text-[17px]">To pay this invoice, call {v.shop?.name}{v.shop?.phone ? <> on <span className="sf-num">{phone(v.shop.phone)}</span></> : null}, or pay at the counter.</p>
           )}
+        </div>
+        <div className="sf-rule-top mt-5 flex flex-wrap gap-3 pt-4">
+          <a href={`/api/public/invoices/${token}/pdf`} target="_blank" rel="noopener noreferrer" className="sf-btn-line">{owed <= 0n ? 'Open the receipt (PDF)' : 'Open the invoice (PDF)'}</a>
+          <Link href="/check" className="sf-btn-line">Check my repair</Link>
         </div>
       </div>
     </Page>

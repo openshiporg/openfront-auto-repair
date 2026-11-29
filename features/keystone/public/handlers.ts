@@ -152,6 +152,41 @@ export async function getInvoice(db: Db, request: Request, token: string) {
   try { return respond(await invoiceView(db, token, true)) } catch (error) { return fail(error) }
 }
 
+/** The invoice as a PDF for the person holding the invoice link: the same document staff print. Reading it does not use up the link. */
+export async function getInvoicePdf(db: Db, request: Request, token: string) {
+  if (limited(request, 'inv-pdf', 20)) return tooMany()
+  try {
+    const row = await runInTransaction(db, async uow => {
+      const access = await resolveAccessToken(uow.tx, 'invoice_pay', token, uow.now, { consume: false })
+      return uow.tx.invoice.findUnique({
+        where: { id: access.subjectId },
+        include: {
+          lines: { orderBy: { sortOrder: 'asc' } }, customer: { select: { displayName: true } }, businessAccount: { select: { name: true } },
+          shop: { select: { name: true, legalName: true, phone: true, addressLine1: true, city: true, region: true, postalCode: true } },
+          repairOrder: { select: { roNumber: true, vehicle: { select: { year: true, make: true, model: true, trim: true } } } },
+        },
+      })
+    }, { actorKind: 'system' })
+    if (!row) throw new (await import('../lib/errors')).DomainError('TOKEN_INVALID', 'This link is not valid.')
+    const { renderInvoicePdf } = await import('../../../lib/invoicePdf')
+    const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null)
+    const disclosures = (row.disclosures ?? null) as any
+    const pdf = renderInvoicePdf({
+      invoiceNumber: row.invoiceNumber, status: row.status, invoiceDate: day(row.invoiceDate), dueDate: day(row.dueDate), odometerOut: row.odometerOut, poNumber: row.poNumber ?? '',
+      laborSubtotalMinor: String(row.laborSubtotalMinor), partsSubtotalMinor: String(row.partsSubtotalMinor), feesSubtotalMinor: String(row.feesSubtotalMinor), subletSubtotalMinor: String(row.subletSubtotalMinor),
+      discountMinor: String(row.discountMinor), taxMinor: String(row.taxMinor), totalMinor: String(row.totalMinor), paidMinor: String(row.paidMinor), creditedMinor: String(row.creditedMinor), balanceMinor: String(row.balanceMinor),
+      lines: row.lines.map(l => ({ jobNumber: l.jobNumber, jobTitle: l.jobTitle, kind: l.kind, description: l.description, partNumber: l.partNumber, brand: l.brand, quantityMilli: l.quantityMilli ?? 1000, centiHours: l.centiHours ?? 0, unitPriceMinor: String(l.unitPriceMinor), extendedMinor: String(l.extendedMinor) })),
+      disclosures, shop: row.shop, customerName: row.customer?.displayName ?? '', payerName: row.businessAccount?.name ?? disclosures?.payer?.name ?? '',
+      roNumber: row.repairOrder?.roNumber ?? '', vehicle: [row.repairOrder?.vehicle?.year, row.repairOrder?.vehicle?.make, row.repairOrder?.vehicle?.model, row.repairOrder?.vehicle?.trim].filter(Boolean).join(' '),
+    })
+    return new Response(pdf as unknown as BodyInit, {
+      headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${row.invoiceNumber.replace(/[^\w.-]+/g, '_')}.pdf"`, 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer' },
+    })
+  } catch (error) {
+    return fail(error)
+  }
+}
+
 /** POST {} starts a card payment for the whole balance and returns the Stripe page. POST { paymentId } asks where it stands. */
 export async function postInvoicePayment(db: Db, request: Request, token: string) {
   if (limited(request, 'inv-post', 12)) return tooMany()
