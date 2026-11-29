@@ -92,7 +92,7 @@ function JobBlock({ job, ro }: { job: JobDetail; ro: RoDetail }) {
       </div>
       {job.authorizations.length || job.decisions.length ? (
         <details className="text-sm">
-          <summary className="cursor-pointer py-3 font-mono text-xs uppercase md:py-0 tracking-wide text-muted-foreground">Authorization history</summary>
+          <summary className="flex min-h-11 cursor-pointer items-center font-mono text-xs uppercase tracking-wide text-muted-foreground md:min-h-0">Authorization history</summary>
           <div className="mt-2 space-y-1">
             {job.authorizations.map(a => <div key={a.id} className="text-xs"><span className="font-mono">{a.estimateVersion?.reference}</span> · {money(a.amountMinor)} · {label(a.method)} by {a.actorName}{a.contactUsed ? ` at ${a.contactUsed}` : ''} · recorded by {a.recordedByUser?.name ?? 'link'} · {when(a.authorizedAt, ro.shop?.timeZone)} · <Status value={a.status} /></div>)}
             {job.decisions.filter(d => d.decision !== 'approved').map(d => <div key={d.id} className="text-xs">{label(d.decision)} by {d.actorName} · {label(d.method)} · {when(d.at, ro.shop?.timeZone)}{d.reason ? ` · ${d.reason}` : ''}</div>)}

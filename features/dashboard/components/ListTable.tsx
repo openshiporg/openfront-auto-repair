@@ -145,9 +145,9 @@ export function ListTable({
       return (
         <Link 
           href={`${basePath}/${list.path}/${encodeURIComponent(item.id)}`}
-          className="font-medium text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 hover:underline"
+          className="tap-link font-medium text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 hover:underline"
         >
-          {item[fieldKey]?.toString() || item.id}
+          {item[fieldKey]?.toString() || (fieldKey === 'id' ? item.id : 'Open')}
         </Link>
       );
     }
@@ -220,7 +220,9 @@ export function ListTable({
   };
 
   // Convert Set to Array for rendering
-  const selectedFieldsArray = Array.from(selectedFields);
+  // The record id is for the system, not for people: show it only when it is the only column.
+  const allSelected = Array.from(selectedFields);
+  const selectedFieldsArray = allSelected.length > 1 ? allSelected.filter(key => key !== 'id') : allSelected;
 
   return (
     <div className="relative">
@@ -359,7 +361,7 @@ export function ListTable({
                   <td className="whitespace-nowrap py-3 px-5 text-sm text-gray-600 dark:text-gray-400">
                     <Link
                       href={`${basePath}/${list.path}/${item.id}`}
-                      className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 font-medium"
+                      className="tap-link text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 font-medium"
                     >
                       View
                     </Link>

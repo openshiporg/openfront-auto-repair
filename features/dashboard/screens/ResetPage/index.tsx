@@ -38,7 +38,7 @@ export async function ResetPage({ searchParams }: ResetPageProps) {
         <p className="mt-6 text-sm">
           <Link
             href="/dashboard/signin"
-            className="font-medium text-primary hover:text-primary/90 dark:text-primary hover:dark:text-primary/90"
+            className="tap-link font-medium text-primary hover:text-primary/90 dark:text-primary hover:dark:text-primary/90"
           >
             Back to sign in
           </Link>

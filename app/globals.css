@@ -132,4 +132,20 @@
     min-width: 20px;
     min-height: 20px;
   }
+  /* A small tick box keeps its look and gets a 44px hit area around it. */
+  :where([data-slot="checkbox"]) {
+    position: relative;
+  }
+  :where([data-slot="checkbox"])::after {
+    content: "";
+    position: absolute;
+    inset: -14px;
+  }
+  /* Text links in the staff tables and on the sign-in screens. */
+  .tap-link {
+    display: inline-flex;
+    min-height: 44px;
+    min-width: 44px;
+    align-items: center;
+  }
 }
