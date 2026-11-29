@@ -19,7 +19,8 @@ export async function CreatePage({ params }: CreatePageParams) {
 
   const list = await getListByPath(listKey)
 
-  if (!list) {
+  // A role that may not add this kind of record gets the page-not-found screen, not a form the server would refuse.
+  if (!list || list.hideCreate) {
     notFound()
   }
 

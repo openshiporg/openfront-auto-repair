@@ -17,11 +17,13 @@ const newKey = (op: string) => `${op}:${crypto.randomUUID()}`;
  * Runs one named command. The idempotency key is made once per intent and kept until the command
  * succeeds, so retrying after a timeout replays the first result instead of acting twice.
  */
-export function ActionButton({ op, vars, children, paths, confirm, ask, onDone, className }: {
+export function ActionButton({ op, vars, children, paths, confirm, ask, onDone, goTo, className }: {
   op: string; vars: Record<string, unknown>; children: React.ReactNode; paths?: string[]; confirm?: string;
   /** Prompt for a reason; the answer goes in vars.reason. */
   ask?: string;
   onDone?: (data: unknown) => void; className?: string;
+  /** Where to go once it worked; "{id}" is the id of the record the action made. */
+  goTo?: string;
 }) {
   const router = useRouter();
   const [pending, start] = React.useTransition();
@@ -50,7 +52,12 @@ export function ActionButton({ op, vars, children, paths, confirm, ask, onDone, 
           start(async () => {
             const r = await runCommand(op, variables, idempotencyKey, paths);
             if (!r.ok) setError(r.error);
-            else { key.current = null; onDone?.(r.data); router.refresh(); }
+            else {
+              key.current = null; onDone?.(r.data);
+              const id = (r.data as { id?: unknown } | null)?.id;
+              if (goTo && (typeof id === 'string' || !goTo.includes('{id}'))) router.push(goTo.replace('{id}', encodeURIComponent(String(id))));
+              else router.refresh();
+            }
           });
         }}
       >

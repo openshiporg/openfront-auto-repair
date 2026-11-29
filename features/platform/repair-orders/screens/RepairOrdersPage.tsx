@@ -32,8 +32,8 @@ export default async function RepairOrdersPage({ searchParams }: { searchParams?
                 <Meta>{c.vehicle?.label} · signed by {c.signerName} · {when(c.at, tz)}</Meta>
               </div>
               <div className="flex flex-wrap gap-2">
-                <ActionButton op="openShopRepairOrder" vars={{ input: { checkInId: c.id } }} className="bg-primary text-primary-foreground">Open repair order</ActionButton>
-                <ActionButton op="openShopRepairOrder" vars={{ input: { checkInId: c.id, kind: 'comeback' } }}>Open as a comeback</ActionButton>
+                <ActionButton op="openShopRepairOrder" vars={{ input: { checkInId: c.id } }} goTo="/dashboard/platform/repair-orders/{id}" className="bg-primary text-primary-foreground">Open repair order</ActionButton>
+                <ActionButton op="openShopRepairOrder" vars={{ input: { checkInId: c.id, kind: 'comeback' } }} goTo="/dashboard/platform/repair-orders/{id}">Open as a comeback</ActionButton>
               </div>
             </Row>
           ))}
