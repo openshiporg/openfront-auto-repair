@@ -4,7 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { wallClockInstant, zonedDate } from '@/lib/zonedTime';
 import { FormError, inputClass, labelClass, useCommand } from '../../components/useCommand';
-import { pillClass } from '../../components/ActionButton';
+import { ActionButton, pillClass } from '../../components/ActionButton';
 import { SignaturePad } from '../../components/SignaturePad';
 
 type Props = {
@@ -41,7 +41,7 @@ export function CheckInForm({ appointment: a, law }: Props) {
   // What the customer ticks on the form. Left empty records nothing.
   const [ticks, setTicks] = React.useState<Record<string, { transactional: boolean; marketing: boolean }>>({});
   const tick = (id: string, kind: 'transactional' | 'marketing', on: boolean) => setTicks(t => ({ ...t, [id]: { ...(t[id] ?? { transactional: false, marketing: false }), [kind]: on } }));
-  const save = useCommand<{ reference: string; recallWarning: { count: number; doNotDrive: boolean } | null }>('checkInShopVehicle', ['/dashboard/platform/check-in', '/dashboard/platform/schedule']);
+  const save = useCommand<{ id: string; reference: string; recallWarning: { count: number; doNotDrive: boolean } | null }>('checkInShopVehicle', ['/dashboard/platform/check-in', '/dashboard/platform/schedule']);
   const lower = a.lastOdometer !== null && odometer !== '' && Number(odometer) < a.lastOdometer;
   const lines = concerns.split('\n').map(s => s.trim()).filter(Boolean);
 
@@ -49,9 +49,12 @@ export function CheckInForm({ appointment: a, law }: Props) {
     return (
       <div className="space-y-3 rounded-lg border p-4">
         <p className="text-lg font-semibold">Checked in: {save.result.reference}</p>
-        <p className="text-sm">The signed work order is stored with the check-in. Open the repair order from the check-in list when the vehicle goes to a bay.</p>
+        <p className="text-sm">The signed work order is stored with the check-in. Open the repair order now, or later from Repair orders under "Checked in, not yet opened".</p>
         {save.result.recallWarning ? <p className={`text-sm font-medium ${save.result.recallWarning.doNotDrive ? 'text-red-600' : 'text-amber-600'}`}>Tell the customer: {save.result.recallWarning.count} possible recall{save.result.recallWarning.count === 1 ? '' : 's'} for this model{save.result.recallWarning.doNotDrive ? ', including a park-outside or do-not-drive warning' : ''}.</p> : null}
-        <Link className={pillClass} href="/dashboard/platform/check-in">Next customer</Link>
+        <div className="flex flex-wrap gap-2">
+          <ActionButton op="openShopRepairOrder" vars={{ input: { checkInId: save.result.id } }} goTo="/dashboard/platform/repair-orders/{id}" className="bg-primary text-primary-foreground">Open repair order</ActionButton>
+          <Link className={pillClass} href="/dashboard/platform/check-in">Next customer</Link>
+        </div>
       </div>
     );
   }

@@ -27,7 +27,7 @@ export default async function MessagesPage() {
       {d.messages.length ? (
         <Section title="Replies to read">
           {d.messages.map(m => (
-            <Row key={m.id}><div className="min-w-0 space-y-1"><div className="break-words font-medium">{m.customer?.displayName}</div><div className="break-words text-sm">{m.body}</div><Meta>{label(m.channel === 'sms' ? 'text message' : 'email')} · {when(m.at, tz)}</Meta></div></Row>
+            <Row key={m.id}><div className="min-w-0 space-y-1"><div className="break-words font-medium">{m.customer?.displayName ?? 'Customer not shown to your role'}</div><div className="break-words text-sm">{m.body}</div><Meta>{label(m.channel === 'sms' ? 'text message' : 'email')} · {when(m.at, tz)}</Meta></div></Row>
           ))}
         </Section>
       ) : null}
@@ -35,7 +35,7 @@ export default async function MessagesPage() {
         {d.messageThreads.length ? d.messageThreads.map(t => (
           <Row key={t.id} href={`/dashboard/platform/messages/${t.id}`}>
             <div className="min-w-0 space-y-1">
-              <div className="break-words font-medium">{t.customer?.displayName}</div>
+              <div className="break-words font-medium">{t.customer?.displayName ?? 'Customer not shown to your role'}</div>
               <Meta>{t.repairOrder ? `Repair order ${t.repairOrder.roNumber}` : 'General'}{t.vehicle ? ` · ${[t.vehicle.year, t.vehicle.make, t.vehicle.model].filter(Boolean).join(' ')}` : ''}</Meta>
             </div>
             <div className="text-right"><Meta>{when(t.lastMessageAt, tz)}</Meta>{t.unreadCount ? <div><Meta>{t.unreadCount} new</Meta></div> : null}</div>

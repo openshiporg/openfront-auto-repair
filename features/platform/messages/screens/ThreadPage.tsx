@@ -28,7 +28,10 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
           <Row key={n}><div className="min-w-0 space-y-1"><Meta>{i.direction === 'inbound' ? 'From the customer' : 'From the shop'} · {i.how} · {when(i.at, tz)}</Meta>{i.text ? <div className="break-words text-sm">{i.text}</div> : null}</div></Row>
         )) : <Empty>Nothing logged yet.</Empty>}
       </Section>
-      {can.canMessageCustomers || can.canManageCustomers ? (
+      {(can.canMessageCustomers || can.canManageCustomers) && !t.customer ? (
+        <Section title="Write down a call or message"><Empty>Your role is not allowed to see who this customer is, so calls and messages for this conversation are written down by the service desk.</Empty></Section>
+      ) : null}
+      {(can.canMessageCustomers || can.canManageCustomers) && t.customer ? (
         <>
           <Section title="Write down a call"><LogCallForm customerId={t.customer.id} repairOrderId={t.repairOrder?.id} shopId={t.shop?.id} /></Section>
           <Section title="Write down a text or email"><LogMessageForm customerId={t.customer.id} repairOrderId={t.repairOrder?.id} shopId={t.shop?.id} /></Section>
