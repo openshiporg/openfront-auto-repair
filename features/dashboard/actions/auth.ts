@@ -7,6 +7,7 @@ import { removeAuthToken } from '@/features/dashboard/lib/cookies';
 import { revalidatePath } from 'next/cache';
 import { PUBLIC_REQUEST_ERROR, safeErrorSummary, sanitizeDashboardRedirect } from '../lib/security';
 import { passwordResetEmailAvailable, RESET_EMAIL_UNAVAILABLE } from '../lib/authFlow';
+import { NAV_PERMISSIONS } from '../lib/sidebarAccess';
 
 // Legacy storefront callers may pass a password in previous state; never return it.
 type AuthState = { message: string | null; formData: { email: string; password?: string } };
@@ -160,19 +161,9 @@ export async function getAuthenticatedUser() {
           role {
             canAccessDashboard
             canManageOnboarding
-            canReadAudit
-            canCloseDay
-            canReadFinancials
-            canReadReports
-            canManageIntegrations
-            canMessageCustomers
-            canManageCustomers
-            canManageCampaigns
-            canReadRepairOrders
-            canManagePolicies
-            canManageShops
             canManageRoles
             canManageOrganization
+            ${NAV_PERMISSIONS.join('\n            ')}
           }
         }
       }

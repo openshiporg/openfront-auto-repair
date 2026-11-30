@@ -40,7 +40,7 @@ import { Home, ChevronRight, Package } from 'lucide-react'
 import { Logo, LogoIcon } from '@/features/dashboard/components/Logo'
 import { UserProfileClient } from './UserProfileClient'
 import { useDashboard } from '../context/DashboardProvider'
-import { canSeeModels, visiblePlatformItems, visibleSidebarLists } from '../lib/sidebarAccess'
+import { canSeeModels, visiblePlatformItems, visibleSidebarLists, type PagePermission } from '../lib/sidebarAccess'
 import { OnboardingCards } from '@/features/platform/onboarding/components/OnboardingCards'
 import { dismissOnboarding } from '@/features/platform/onboarding/actions/onboarding'
 import {
@@ -56,23 +56,7 @@ interface User {
   onboardingStatus?: string;
   menuItemsCount?: number | null;
   brandName?: string | null;
-  role?: {
-    canAccessDashboard?: boolean;
-    canManageOnboarding?: boolean;
-    canReadAudit?: boolean;
-    canCloseDay?: boolean;
-    canReadFinancials?: boolean;
-    canReadReports?: boolean;
-    canManageIntegrations?: boolean;
-    canMessageCustomers?: boolean;
-    canManageCustomers?: boolean;
-    canManageCampaigns?: boolean;
-    canReadRepairOrders?: boolean;
-    canManagePolicies?: boolean;
-    canManageShops?: boolean;
-    canManageRoles?: boolean;
-    canManageOrganization?: boolean;
-  };
+  role?: { canAccessDashboard?: boolean; canManageOnboarding?: boolean; canManageRoles?: boolean; canManageOrganization?: boolean } & Partial<Record<PagePermission, boolean>>;
 }
 
 interface SidebarProps {

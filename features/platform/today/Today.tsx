@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { q } from '../lib/server';
 import { money, sumMinorOrNull } from '../lib/format';
+import { heldPermissions } from '../lib/guard';
+import { pagePermissions } from '@/features/dashboard/lib/sidebarAccess';
 
 const dayIn = (tz: string) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 
@@ -21,31 +23,37 @@ function Tile({ href, name, value, note }: { href: string; name: string; value: 
   );
 }
 
+/** Each shortcut needs the permission of the command it leads to, so a role is not offered work it cannot do. */
 const SHORTCUTS = [
-  { href: '/dashboard/platform/check-in', label: 'Check a car in' },
-  { href: '/dashboard/platform/schedule', label: 'Book an appointment' },
-  { href: '/dashboard/platform/customers', label: 'Add a customer' },
-  { href: '/dashboard/platform/receivables', label: 'Take a payment' },
+  { href: '/dashboard/platform/check-in', label: 'Check a car in', needs: 'canWriteRepairOrders' },
+  { href: '/dashboard/platform/schedule', label: 'Book an appointment', needs: 'canManageSchedule' },
+  { href: '/dashboard/platform/customers', label: 'Add a customer', needs: 'canManageCustomers' },
+  { href: '/dashboard/platform/receivables', label: 'Take a payment', needs: 'canTakePayments' },
 ];
 
 /** What needs attention in the shop right now, first thing on the dashboard. Each tile opens the screen that handles it. */
 export async function Today() {
   const org = await tryQ<{ organizationSettings: { defaultTimeZone: string } | null }>(`{ organizationSettings { defaultTimeZone } }`);
   const date = dayIn(org?.organizationSettings?.defaultTimeZone || 'America/Los_Angeles');
+  // A read the role is refused comes back empty, not as an error, so a tile is shown only to a role that may read its records.
+  const held = await heldPermissions([...(pagePermissions('board') ?? []), ...(pagePermissions('schedule') ?? []), ...(pagePermissions('receivables') ?? []), ...SHORTCUTS.map(s => s.needs)]);
+  const may = (slug: string) => (pagePermissions(slug) ?? []).some(n => held.has(n));
+  const none = Promise.resolve(null);
   const [work, booked, owed, approvals] = await Promise.all([
     // The board stage is worked out per repair order, so the open ones are read and counted here.
-    tryQ<{ repairOrders: { status: string; boardStage: string }[] }>(`{
+    !may('board') ? none : tryQ<{ repairOrders: { status: string; boardStage: string }[] }>(`{
       repairOrders(where: { status: { in: ["checked_in", "in_service", "on_hold", "ready_to_invoice"] } }, take: 200) { status boardStage }
     }`).then(d => d ? {
       open: d.repairOrders.length,
       waiting: d.repairOrders.filter(r => r.boardStage === 'awaiting_authorization').length,
       ready: d.repairOrders.filter(r => r.status === 'ready_to_invoice').length,
     } : null),
-    tryQ<{ today: number }>(`query($date: CalendarDay!) { today: appointmentsCount(where: { date: { equals: $date }, status: { notIn: ["cancelled", "no_show"] } }) }`, { date }),
-    tryQ<{ invoices: { balanceMinor: string }[] }>(`{ invoices(where: { balanceMinor: { gt: "0" } }, take: 500) { balanceMinor } }`),
+    !may('schedule') ? none : tryQ<{ today: number }>(`query($date: CalendarDay!) { today: appointmentsCount(where: { date: { equals: $date }, status: { notIn: ["cancelled", "no_show"] } }) }`, { date }),
+    !may('receivables') ? none : tryQ<{ invoices: { balanceMinor: string }[] }>(`{ invoices(where: { balanceMinor: { gt: "0" } }, take: 500) { balanceMinor } }`),
     tryQ<{ pending: number }>(`{ pending: approvalRequestsCount(where: { status: { equals: "pending" } }) }`),
   ]);
-  if (!work && !booked && !owed && !approvals) return null;
+  const shortcuts = SHORTCUTS.filter(s => held.has(s.needs));
+  if (!work && !booked && !owed && !approvals && !shortcuts.length) return null;
   const owedTotal = owed ? sumMinorOrNull(owed.invoices, i => i.balanceMinor) : null;
   return (
     <section className="space-y-3">
@@ -57,9 +65,9 @@ export async function Today() {
         {owed ? <Tile href="/dashboard/platform/receivables" name="Unpaid invoices" value={owed.invoices.length} note={owedTotal !== null && owed.invoices.length ? `${money(owedTotal)} owing` : undefined} /> : null}
         {approvals ? <Tile href="/dashboard/platform/approvals" name="Approvals waiting" value={approvals.pending} /> : null}
       </div>
-      <div className="flex flex-wrap gap-2">
-        {SHORTCUTS.map(s => <Link key={s.href} href={s.href} className="inline-flex h-9 items-center rounded-md border bg-background px-3 text-sm font-medium shadow-xs hover:bg-muted/50 max-md:h-11">{s.label}</Link>)}
-      </div>
+      {shortcuts.length ? <div className="flex flex-wrap gap-2">
+        {shortcuts.map(s => <Link key={s.href} href={s.href} className="inline-flex h-9 items-center rounded-md border bg-background px-3 text-sm font-medium shadow-xs hover:bg-muted/50 max-md:h-11">{s.label}</Link>)}
+      </div> : null}
     </section>
   );
 }

@@ -5,11 +5,14 @@
  */
 
 type SidebarList = { path: string; isHidden?: boolean | null }
-type PagePermission = 'canReadAudit' | 'canCloseDay' | 'canReadFinancials' | 'canReadReports' | 'canManageIntegrations' | 'canMessageCustomers' | 'canManageCustomers' | 'canManageCampaigns' | 'canReadRepairOrders' | 'canManagePolicies' | 'canManageShops'
-type SidebarUser = { role?: ({ canAccessDashboard?: boolean | null; canManageRoles?: boolean | null; canManageOrganization?: boolean | null } & Partial<Record<PagePermission, boolean | null>>) | null } | null | undefined
 
-/** Pages that need a permission the role may lack: the link is shown only when the role holds one of them. */
-const PLATFORM_PAGE_PERMISSIONS: Record<string, PagePermission[]> = {
+const PARTS = ['canManageParts', 'canOrderParts', 'canReceiveParts', 'canApproveSupplierInvoice', 'canApproveStockAdjustment', 'canManageTireRegistrations', 'canReadRepairOrders'] as const
+const LABOR = ['canClockSelf', 'canManageTime', 'canApproveTime', 'canClosePayPeriod', 'canReadTechPay', 'canManageComebacks', 'canApproveGoodwill', 'canReadRepairOrders'] as const
+const MONEY = ['canTakePayments', 'canFinalizeInvoices', 'canReadFinancials', 'canCloseDay'] as const
+
+/** Pages that need a permission the role may lack: the link is shown, and the page opens, only when the role holds one of them.
+ *  Each set is the read rule of the records the page shows (features/keystone/models), so a refused read is never shown as "nothing". */
+export const PLATFORM_PAGE_PERMISSIONS = {
   audit: ['canReadAudit'],
   'day-close': ['canCloseDay', 'canReadFinancials'],
   statements: ['canReadFinancials'],
@@ -21,7 +24,31 @@ const PLATFORM_PAGE_PERMISSIONS: Record<string, PagePermission[]> = {
   campaigns: ['canManageCampaigns', 'canMessageCustomers'],
   accounts: ['canReadRepairOrders', 'canManageCustomers'],
   website: ['canManagePolicies', 'canManageShops'],
+  board: ['canReadRepairOrders'],
+  'repair-orders': ['canReadRepairOrders'],
+  inspections: ['canReadRepairOrders', 'canPerformInspections'],
+  'check-in': ['canReadRepairOrders', 'canManageSchedule'],
+  schedule: ['canReadRepairOrders', 'canManageSchedule'],
+  customers: ['canReadRepairOrders', 'canManageCustomers', 'canReadCustomerPII'],
+  vehicles: ['canReadRepairOrders', 'canManageCustomers'],
+  'follow-ups': ['canMessageCustomers', 'canManageCustomers', 'canManageCampaigns', 'canReadRepairOrders'],
+  receivables: [...MONEY],
+  parts: [...PARTS], 'purchase-orders': [...PARTS], stock: [...PARTS], cores: [...PARTS], 'supplier-invoices': [...PARTS], tires: [...PARTS],
+  time: [...LABOR], technicians: [...LABOR], 'pay-periods': [...LABOR], comebacks: [...LABOR],
+  diagnosis: ['canDiagnose', 'canReadRepairOrders', 'canConfirmProposals'],
+  proposals: ['canConfirmProposals', 'canManageAgents'],
+} as const satisfies Record<string, readonly string[]>
+
+export type PagePermission = (typeof PLATFORM_PAGE_PERMISSIONS)[keyof typeof PLATFORM_PAGE_PERMISSIONS][number]
+/** Every permission the menu looks at, for the signed-in user query. */
+export const NAV_PERMISSIONS = [...new Set(Object.values(PLATFORM_PAGE_PERMISSIONS).flat())] as PagePermission[]
+
+/** The permissions a platform page needs (any one of them), or none for pages every dashboard user may open. */
+export function pagePermissions(slug: string): readonly PagePermission[] | undefined {
+  return (PLATFORM_PAGE_PERMISSIONS as Record<string, readonly PagePermission[]>)[slug]
 }
+
+type SidebarUser = { role?: ({ canAccessDashboard?: boolean | null; canManageRoles?: boolean | null; canManageOrganization?: boolean | null } & Partial<Record<PagePermission, boolean | null>>) | null } | null | undefined
 
 /** Only an explicit false hides navigation; an unknown user is left to the middleware. */
 export function canUseDashboardNav(user: SidebarUser) {
@@ -55,7 +82,7 @@ export function visiblePlatformItems<T extends { href: string }>(
   return items.filter((item) => {
     const slug = item.href.split('/platform/')[1]?.split(/[/?#]/)[0]
     if (slug && hiddenPaths.has(slug)) return false
-    const needs = slug ? PLATFORM_PAGE_PERMISSIONS[slug] : undefined
+    const needs = slug ? pagePermissions(slug) : undefined
     return !needs || needs.some((name) => user?.role?.[name] === true)
   })
 }
