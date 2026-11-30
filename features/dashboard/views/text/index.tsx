@@ -129,11 +129,12 @@ function NullableFieldWrapper({
         <div className="flex items-center space-x-2">
           <Checkbox
             id={nullId}
+            className="max-md:z-10"
             checked={isNull}
             onCheckedChange={onChange}
             disabled={isReadOnly}
           />
-          <Label htmlFor={nullId} className="text-sm text-gray-600">
+          <Label htmlFor={nullId} className="max-md:min-h-11 max-md:flex max-md:items-center text-sm text-gray-600">
             Leave empty
           </Label>
         </div>
