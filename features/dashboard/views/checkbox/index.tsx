@@ -65,14 +65,7 @@ export function Field({ field, value, onChange, autoFocus }: CheckboxFieldProps)
 export function Cell({ item, field, value }: CellProps) {
   const fieldValue = value ?? item[field.path]
   return (
-    <div className="flex items-center justify-start">
-      <Checkbox
-        checked={Boolean(fieldValue)}
-        disabled
-        className="pointer-events-none"
-        aria-label={fieldValue ? "true" : "false"}
-      />
-    </div>
+    <span className="text-sm">{fieldValue ? "Yes" : "No"}</span>
   )
 }
 

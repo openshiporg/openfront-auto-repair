@@ -54,7 +54,7 @@ export default async function VehiclesPage({ searchParams }: { searchParams?: Pr
       </div>
 
       {v ? (
-        <Section title={v.label || v.vin} aside={<Link href="/dashboard/platform/vehicles" className="inline-flex min-h-11 items-center text-xs underline md:min-h-0">Close</Link>}>
+        <Section title={v.label || v.vin} aside={<Link href="/dashboard/platform/vehicles" className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs underline md:min-h-0 md:min-w-0">Close</Link>}>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             <Stat name="VIN" value={<span className="break-all font-mono text-sm">{v.vin || '—'}</span>} />
             <Stat name="Odometer" value={v.lastOdometer !== null ? `${v.lastOdometer.toLocaleString('en-US')} ${v.lastOdometerUnit}` : '—'} />

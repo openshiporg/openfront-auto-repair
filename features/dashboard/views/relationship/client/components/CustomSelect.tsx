@@ -123,7 +123,7 @@ export function CustomSelect({
                   e.stopPropagation();
                   handleClear(e);
                 }}
-                className="mr-1 text-muted-foreground/80 hover:text-foreground focus-visible:border-ring focus-visible:ring-ring/50 flex size-7 items-center justify-center rounded-md border border-transparent transition-[color,box-shadow] outline-none focus-visible:ring-[3px]"
+                className="mr-1 text-muted-foreground/80 hover:text-foreground focus-visible:border-ring focus-visible:ring-ring/50 flex size-7 max-md:size-11 items-center justify-center rounded-md border border-transparent transition-[color,box-shadow] outline-none focus-visible:ring-[3px]"
               >
                 <XIcon className="h-4 w-4" />
               </button>

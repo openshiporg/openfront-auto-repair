@@ -280,7 +280,7 @@ export function ListTable({
                       <button
                         onClick={() => handleSort(fieldKey)}
                         className={cn(
-                          "inline-flex items-center gap-2 rounded-md py-3",
+                          "inline-flex items-center gap-2 rounded-md py-3 max-md:min-w-11",
                           field?.isOrderable
                             ? "hover:text-gray-900 dark:hover:text-gray-50"
                             : "cursor-default"
