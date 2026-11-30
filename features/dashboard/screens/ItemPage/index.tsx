@@ -53,8 +53,13 @@ export async function ItemPage({ params }: ItemPageParams) {
   // Extract the list with proper field metadata if successful
   const adminMetaList = adminMetaResponse.success ? adminMetaResponse.data.list : null
   
-  // Create enhanced list with validation data
-  const enhancedList = adminMetaList || list
+  // Copy the list and its fields: the admin meta is cached and shared with the layout for this request,
+  // so changing it in place would leak this record's modes and would not reach the page (already streamed).
+  const baseList = adminMetaList || list
+  const enhancedList = {
+    ...baseList,
+    fields: Object.fromEntries(Object.entries(baseList.fields || {}).map(([k, f]: [string, any]) => [k, { ...f, itemView: { ...f.itemView } }])),
+  }
   
   // Add validation data to the enhanced list
   if (validationResponse.success && enhancedList.fields) {
