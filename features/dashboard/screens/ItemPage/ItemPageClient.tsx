@@ -301,6 +301,8 @@ export function ItemPageClient({ list, item, itemId }: ItemPageClientProps) {
   
   // Check if we have changes using Keystone's exact pattern with enhanced fields
   const hasChanges = useHasChanges('update', enhancedFields, value, initialValue)
+  // A session that may not update this record gets every field read-only (ui.itemView.defaultFieldMode), so no Save button.
+  const anyEditable = Object.values(list.fields || {}).some((f: any) => (f.itemView?.fieldMode ?? 'edit') === 'edit' && f.path !== 'id')
 
   // Save handler following Keystone's exact pattern with save state
   const handleSave = useEventCallback(async (e?: React.FormEvent) => {
@@ -451,7 +453,7 @@ export function ItemPageClient({ list, item, itemId }: ItemPageClientProps) {
                 isDesktop={true}
               />
             )}
-            <Button
+            {anyEditable && <Button
               size="sm"
               className="sm:text-sm text-xs"
               onClick={handleSave}
@@ -459,7 +461,7 @@ export function ItemPageClient({ list, item, itemId }: ItemPageClientProps) {
             >
               Save Changes
               <Check className="ml-1 stroke-[1.5px]" width="8" height="8" />
-            </Button>
+            </Button>}
           </div>
         }
       />
@@ -481,7 +483,7 @@ export function ItemPageClient({ list, item, itemId }: ItemPageClientProps) {
                     <div className="p-1 flex items-center gap-3">
                       <div className="flex gap-3 flex-1 min-w-0">
                         <div className="flex-shrink-0">
-                          <div className="bg-background shadow-xs border rounded-sm py-0.5 px-1 text-[.65rem] text-muted-foreground">
+                          <div className="bg-background shadow-xs border rounded-sm py-0.5 px-1 text-xs text-muted-foreground">
                             ID
                           </div>
                         </div>
@@ -494,7 +496,7 @@ export function ItemPageClient({ list, item, itemId }: ItemPageClientProps) {
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="rounded-sm h-6 w-6 flex-shrink-0"
+                        className="rounded-sm h-6 w-6 max-md:size-11 flex-shrink-0"
                         onClick={handleCopyId}
                       >
                         <Copy className="size-3" />

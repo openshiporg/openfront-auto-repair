@@ -66,7 +66,7 @@ function LinkToRelatedItems({ itemId, value, list, refFieldKey }: any) {
   }
 
   return (
-    <Button variant="ghost">
+    <Button variant="ghost" asChild>
       <Link href={`/dashboard/${list?.path ?? ''}/${value?.value?.id ?? ''}`}>
         View {list?.singular ?? 'item'} details
       </Link>
@@ -208,7 +208,7 @@ export function ClientField({
         <div className="flex gap-2 flex-wrap">
           {foreignList && (
             <Fragment>
-              {!field?.hideCreate && onChange !== undefined && (
+              {!field?.hideCreate && !foreignList.hideCreate && onChange !== undefined && (
                 <>
                   <Button 
                     variant="outline"

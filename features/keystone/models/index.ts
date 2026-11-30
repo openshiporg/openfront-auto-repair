@@ -18,8 +18,9 @@ import * as agents from './agents'
 import * as diagnosis from './diagnosis'
 import * as integrations from './integrations'
 import { boundTake, gateFilterAndOrder } from '../security/fieldGate'
+import { uiFromAccess } from '../security/uiFromAccess'
 
-export const models = boundTake(gateFilterAndOrder({
+export const models = uiFromAccess(boundTake(gateFilterAndOrder({
   User,
   Role,
   OAuthApp,
@@ -39,6 +40,6 @@ export const models = boundTake(gateFilterAndOrder({
   ...agents,
   ...diagnosis,
   ...integrations,
-}))
+})))
 
 export default models
