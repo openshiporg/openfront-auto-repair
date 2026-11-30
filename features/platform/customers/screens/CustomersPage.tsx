@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { EditCustomerForm } from './EditCustomerForm';
 import { q, orgTimeZone, holds } from '../../lib/server';
 import { when, label, money } from '../../lib/format';
 import { Page, Row, Empty, Status, Meta, Section, Tabs, Stat } from '../../components/ui';
@@ -7,15 +8,15 @@ import { RevokeConsent } from '../../messages/screens/Actions';
 
 type Contact = { id: string; kind: string; label: string; isPrimary: boolean; status: string; consents: { channel: string; purpose: string; action: string; method: string; writtenConsent: boolean; at: string }[] };
 type Customer = {
-  id: string; kind: string; displayName: string; status: string; noShowCount: number; preferredChannel: string; notes: string; createdAt: string;
-  homeShop: { name: string } | null; businessAccount: { id: string; name: string; termsDays: number; poRequired: boolean } | null;
+  id: string; version: number; kind: string; firstName: string; lastName: string; companyName: string; displayName: string; status: string; noShowCount: number; preferredChannel: string; notes: string; createdAt: string;
+  homeShop: { id: string; name: string } | null; businessAccount: { id: string; name: string; termsDays: number; poRequired: boolean } | null;
   contacts: Contact[];
   ownerships: { vehicle: { id: string; label: string; vin: string } | null }[];
   appointments: { reference: string; startsAt: string; status: string }[];
 };
 type Account = { id: string; name: string; accountNumber: string; termsDays: number; creditLimitMinor: string; poRequired: boolean; billingMode: string; customersCount: number; status: string };
 
-const CUSTOMER = `id kind displayName status noShowCount preferredChannel notes createdAt homeShop { name } businessAccount { id name termsDays poRequired }
+const CUSTOMER = `id version kind firstName lastName companyName displayName status noShowCount preferredChannel notes createdAt homeShop { id name } businessAccount { id name termsDays poRequired }
   contacts(orderBy: { createdAt: asc }) { id kind label isPrimary status consents(orderBy: { at: desc }) { channel purpose action method writtenConsent at } }
   ownerships(where: { endedAt: null }) { vehicle { id label vin } }
   appointments(orderBy: { startsAt: desc }, take: 1) { reference startsAt status }`;
@@ -126,7 +127,7 @@ export default async function CustomersPage({ searchParams }: { searchParams?: P
                 <div className="flex max-w-full flex-wrap items-center gap-3">
                   {mayLink ? <PortalLinkButton customerId={c.id} name={c.displayName} shopName={c.homeShop?.name ?? data.shops[0]?.name ?? ''} /> : null}
                   {c.ownerships[0]?.vehicle ? <Link className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs underline md:min-h-0 md:min-w-0" href={`/dashboard/platform/vehicles?id=${c.ownerships[0].vehicle.id}`}>Vehicle</Link> : null}
-                  {mayLink ? <Link className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs underline md:min-h-0 md:min-w-0" href={`/dashboard/customers/${c.id}`}>Edit</Link> : null}
+                  {mayLink ? <EditCustomerForm key={`${c.id}:${c.version}`} shops={data.shops} customer={{ id: c.id, version: c.version, kind: c.kind, firstName: c.firstName ?? '', lastName: c.lastName ?? '', companyName: c.companyName ?? '', preferredChannel: c.preferredChannel, notes: c.notes ?? '', homeShopId: c.homeShop?.id ?? '' }} /> : null}
                 </div>
               </Row>
             )) : <Empty>{search ? 'Nobody matches that name.' : 'No customers yet. Add the first one above.'}</Empty>}
