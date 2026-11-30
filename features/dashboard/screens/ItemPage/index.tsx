@@ -69,6 +69,13 @@ export async function ItemPage({ params }: ItemPageParams) {
     })
   }
 
+  // The per-item field modes (ui.itemView.defaultFieldMode for this session and record) decide what is editable.
+  const itemModes: { path: string; itemView: { fieldMode: string | null } | null }[] = (response.data as any)?.keystone?.adminMeta?.list?.fields ?? []
+  for (const f of itemModes) {
+    const field = enhancedList.fields?.[f.path]
+    if (field && f.itemView?.fieldMode) field.itemView = { ...field.itemView, fieldMode: f.itemView.fieldMode }
+  }
+
   return (
     <ItemPageClient
       list={enhancedList}
