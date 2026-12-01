@@ -24,11 +24,14 @@ export const CONSENT_TICKET_TTL_MS = 10 * 60 * 1000
 export const MCP_RESOURCE_PATH = '/api/mcp-transport/http'
 export const MCP_TRANSPORT_PREFIX = '/api/mcp-transport/'
 
-// Matches the starter's own development fallback so local installs work without setup.
-const DEVELOPMENT_SECRET = 'this secret should only be used in testing'
+// Local installs only; production refuses to sign or check tokens without a real SESSION_SECRET (security audit R2).
+const DEVELOPMENT_SECRET = 'development-only-session-secret-change-me-now'
 
 function secret(): string {
-  return process.env.SESSION_SECRET || DEVELOPMENT_SECRET
+  const configured = process.env.SESSION_SECRET
+  if (configured && configured.length >= 32) return configured
+  if (process.env.NODE_ENV === 'production') throw new Error('SESSION_SECRET of at least 32 characters is required in production.')
+  return DEVELOPMENT_SECRET
 }
 
 export function randomToken(prefix: string, bytes = 32): string {

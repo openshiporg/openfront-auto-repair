@@ -9,6 +9,7 @@ import { withMcpBearerSessions } from "./mcp-oauth/session";
 import { isSignedIn, permissionNames, type Session } from "./access";
 import { addDatabaseConstraints } from "./prismaConstraints";
 import { throwKeystonePrismaErrors } from "./lib/keystonePrismaErrors";
+import { boundedGraphqlDepthRule, rejectIntrospectionInProduction } from "./lib/graphqlSecurity";
 
 /** The pool is bounded explicitly: Prisma's default (2 x CPUs + 1) per instance left ~50 idle connections at rest. */
 function withConnectionLimit(url: string) {
@@ -22,10 +23,14 @@ function withConnectionLimit(url: string) {
 }
 const databaseURL = withConnectionLimit(process.env.DATABASE_URL || "file:./keystone.db");
 
+const production = process.env.NODE_ENV === "production";
+// Never sign login cookies with a public fallback in production (security audit R2): refuse to start instead.
+const sessionSecret = process.env.SESSION_SECRET || (production ? "" : "development-only-session-secret-change-me-now");
+if (production && sessionSecret.length < 32) throw new Error("SESSION_SECRET of at least 32 characters is required in production.");
+
 const sessionConfig = {
   maxAge: 60 * 60 * 24 * 360, // How long they stay signed in?
-  secret:
-    process.env.SESSION_SECRET || "this secret should only be used in testing",
+  secret: sessionSecret,
 };
 
 const {
@@ -105,6 +110,10 @@ export default withAuth(
     session: withMcpBearerSessions(statelessSessions(sessionConfig)),
     graphql: {
       extendGraphqlSchema,
+      playground: !production,
+      apolloConfig: {
+        validationRules: [boundedGraphqlDepthRule, rejectIntrospectionInProduction],
+      },
     },
   })
 );
