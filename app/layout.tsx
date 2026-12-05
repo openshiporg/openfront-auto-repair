@@ -1,16 +1,10 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+// Fonts ship with the app (latin, variable weight, SIL OFL): builds no longer fetch Google Fonts, which failed some Railway builds.
+const geistSans = localFont({ src: "./fonts/geist.woff2", weight: "100 900", variable: "--font-geist-sans" });
+const geistMono = localFont({ src: "./fonts/geist-mono.woff2", weight: "100 900", variable: "--font-geist-mono" });
 
 export const metadata: Metadata = {
   title: "Openfront Auto Repair",

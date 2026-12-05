@@ -1,9 +1,11 @@
 import { cn } from "@/lib/utils";
-import { Syne } from "next/font/google";
+import localFont from "next/font/local";
 import { LogoIcon } from "./LogoIcon";
 
-const syne = Syne({
-  subsets: ["latin"],
+// Self-hosted Syne (latin, variable weight, SIL OFL): no Google Fonts fetch at build time.
+const syne = localFont({
+  src: "../../../app/fonts/syne.woff2",
+  weight: "400 800",
   display: "swap",
   adjustFontFallback: false,
 });

@@ -1,12 +1,13 @@
 import type { Metadata } from 'next'
-import { Noto_Sans, Share_Tech_Mono, Tektur } from 'next/font/google'
+import localFont from 'next/font/local'
 import '@/features/storefront/storefront.css'
 import { Footer, Header } from '@/features/storefront/components/Shell'
 import { getStorefront } from '@/features/storefront/lib/data'
 
-const display = Tektur({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-sf-display', display: 'swap' })
-const body = Noto_Sans({ subsets: ['latin'], weight: ['300', '400', '500', '600', '700'], variable: '--font-sf-body', display: 'swap' })
-const mono = Share_Tech_Mono({ subsets: ['latin'], weight: '400', variable: '--font-sf-mono', display: 'swap' })
+// Self-hosted (latin, variable weight, SIL OFL) so a build never depends on reaching Google Fonts.
+const display = localFont({ src: '../fonts/tektur.woff2', weight: '400 700', variable: '--font-sf-display', display: 'swap' })
+const body = localFont({ src: '../fonts/noto-sans.woff2', weight: '300 700', variable: '--font-sf-body', display: 'swap' })
+const mono = localFont({ src: '../fonts/share-tech-mono.woff2', weight: '400', variable: '--font-sf-mono', display: 'swap' })
 
 export const dynamic = 'force-dynamic'
 
