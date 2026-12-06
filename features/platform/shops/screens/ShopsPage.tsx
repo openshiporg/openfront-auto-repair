@@ -1,3 +1,4 @@
+import { heldPermissions } from '../../lib/guard';
 import Link from 'next/link';
 import { q } from '../../lib/server';
 import { Page, Row, Empty, Status, Meta, Section, Stat } from '../../components/ui';
@@ -37,13 +38,15 @@ export default async function ShopsPage() {
       memberships(where: { status: { equals: "active" } }) { id status user { name } role { name } }
     }
   }`);
+  // Changing a shop needs canManageShops on the server; other roles read this page without an Edit link that would open a refused form.
+  const mayEdit = (await heldPermissions(['canManageShops'])).has('canManageShops');
   const today = new Date().toISOString().slice(0, 10);
   return (
     <Page title="Shops">
       {data.shops.length ? data.shops.map(shop => {
         const upcoming = (shop.calendar?.exceptions ?? []).filter(e => e.date >= today).slice(0, 4);
         return (
-          <Section key={shop.id} title={shop.name} aside={<Link href={`/dashboard/shops/${shop.id}`} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs underline md:min-h-0 md:min-w-0">Edit</Link>}>
+          <Section key={shop.id} title={shop.name} aside={mayEdit ? <Link href={`/dashboard/shops/${shop.id}`} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs underline md:min-h-0 md:min-w-0">Edit</Link> : null}>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               <Stat name="Status" value={<Status value={shop.status} />} />
               <Stat name="Bays" value={shop.bays.filter(b => b.active).length} />

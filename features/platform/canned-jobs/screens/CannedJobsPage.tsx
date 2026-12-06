@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { q } from '../../lib/server';
+import { heldPermissions } from '../../lib/guard';
 import { label } from '../../lib/format';
 import { Page, Row, Empty, Meta, Section, Status } from '../../components/ui';
 import { ActionButton } from '../../components/ActionButton';
@@ -15,7 +16,9 @@ export default async function CannedJobsPage({ searchParams }: { searchParams?: 
     cannedJobs(orderBy: { code: asc }, take: 200) { id code name category active shop { name } currentVersion { id versionNumber }
       versions(orderBy: { versionNumber: desc }, take: 4) { id versionNumber status kind lines customerDescription publishedAt version } }
   }`);
-  const selected = d.cannedJobs.find(j => j.id === params.job) ?? null;
+  // Drafting, publishing and hiding a canned job all need canManagePolicies on the server; other roles get the list to read, without forms that would be refused.
+  const mayEdit = (await heldPermissions(['canManagePolicies'])).has('canManagePolicies');
+  const selected = mayEdit ? d.cannedJobs.find(j => j.id === params.job) ?? null : null;
   const draft = selected?.versions.find(v => v.status === 'draft') ?? null;
   const base = draft ?? selected?.versions.find(v => v.status === 'published') ?? null;
 
@@ -41,13 +44,13 @@ export default async function CannedJobsPage({ searchParams }: { searchParams?: 
         </Section>
       ) : (
         <>
-          <Section title="New canned job"><CannedJobEditor cannedJobId={null} name="" category="" kind="repair" description="" lines={[]} editingDraft={false} /></Section>
+          {mayEdit ? <Section title="New canned job"><CannedJobEditor cannedJobId={null} name="" category="" kind="repair" description="" lines={[]} editingDraft={false} /></Section> : null}
           <Section title={`Canned jobs (${d.cannedJobs.length})`}>
             {d.cannedJobs.length ? d.cannedJobs.map(j => {
               const v = j.versions.find(x => x.status === 'published');
               const drafting = j.versions.some(x => x.status === 'draft');
               return (
-                <Row key={j.id} href={`/dashboard/platform/canned-jobs?job=${j.id}`} className={j.active ? '' : 'opacity-60'}>
+                <Row key={j.id} href={mayEdit ? `/dashboard/platform/canned-jobs?job=${j.id}` : undefined} className={j.active ? '' : 'opacity-60'}>
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2"><span className="font-medium">{j.name}</span></div>
                     <Meta>{label(j.category) || 'uncategorized'} · {j.shop?.name ?? 'all shops'} · {v ? `version ${v.versionNumber}, ${(v.lines ?? []).length === 1 ? '1 line' : `${(v.lines ?? []).length} lines`}` : 'not published'}{drafting ? ' · draft in progress' : ''}</Meta>

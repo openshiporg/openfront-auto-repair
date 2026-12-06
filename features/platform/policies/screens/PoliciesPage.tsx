@@ -1,3 +1,4 @@
+import { heldPermissions } from '../../lib/guard';
 import Link from 'next/link';
 import { q, orgTimeZone } from '../../lib/server';
 import { when, money, percent, label } from '../../lib/format';
@@ -105,6 +106,8 @@ export default async function PoliciesPage({ searchParams }: { searchParams?: Pr
     }
     ${KINDS.map(k => `${k.kind}: ${k.list}(where: { shop: { id: { equals: $shop } } }, orderBy: { versionNumber: desc }, take: 4) { ${META} ${k.detail} }`).join('\n    ')}
   }`, { shop: shop.id });
+  // Drafting and publishing a policy need canManagePolicies or canPublishPolicies on the server; other roles read the policies without those buttons.
+  const mayEdit = (await heldPermissions(['canManagePolicies', 'canPublishPolicies'])).size > 0;
   const pack = data.shop?.jurisdictionPolicy?.pack;
   const published = KINDS.filter(k => data.shop?.[k.pointer]?.id).length;
   const drafts = KINDS.reduce((n, k) => n + (data[k.kind] as Version[]).filter(v => v.status === 'draft').length, 0);
@@ -129,7 +132,7 @@ export default async function PoliciesPage({ searchParams }: { searchParams?: Pr
         const draft = versions.find(v => v.status === 'draft');
         return (
           <Section key={k.kind} title={k.label} aside={
-            draft
+            !mayEdit ? null : draft
               ? <span className="flex flex-wrap items-center gap-2">
                   <Link className="inline-flex min-h-11 items-center text-xs underline md:min-h-0" href={`/dashboard/${k.path}/${draft.id}`}>Edit draft v{draft.versionNumber}</Link>
                   <ActionButton op="publishPolicyVersion" vars={{ kind: k.kind, versionId: draft.id, expectedVersion: draft.version }} confirm={`Publish ${k.label} v${draft.versionNumber}? New repair orders will use it.`}>Publish</ActionButton>
