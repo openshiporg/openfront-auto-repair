@@ -21,11 +21,17 @@ export type StoreShop = {
   addressLine1: string
   cityLine: string
   city: string
+  region: string
+  postalCode: string
   phone: string
   phoneHref: string
+  /** The number as stored (+1...), for structured data. */
+  phoneE164: string
   timeZone: string
   zone: string
   hours: { days: string; time: string }[]
+  /** Opening hours by weekday (0 = Sunday), 24-hour clock, for structured data. */
+  weekly: { dow: number; open: string; close: string }[]
   barRegistration: string
   tagline: string
   about: string
@@ -61,6 +67,13 @@ export type Storefront = {
 }
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+/** The stored weekly hours, kept only where a day has a real open and close time. */
+function weeklyRows(weekly: unknown) {
+  return (Array.isArray(weekly) ? weekly : [])
+    .filter((r): r is { dow: number; open: string; close: string } => !!r && typeof r === 'object' && Number.isInteger((r as { dow?: unknown }).dow) && /^\d\d:\d\d$/.test(String((r as { open?: unknown }).open)) && /^\d\d:\d\d$/.test(String((r as { close?: unknown }).close)))
+    .map(r => ({ dow: r.dow, open: r.open, close: r.close }))
+}
 
 /** [{dow, open, close}] → "Mon–Fri 7:30 AM–6:00 PM PT", "Sat 8:00 AM–4:00 PM PT". Consecutive days with the same hours are joined. */
 function hoursLines(weekly: unknown, zone: string) {
@@ -106,9 +119,9 @@ export const getStorefront = cache(async (): Promise<Storefront | null> => {
     const registrations = (r.registrations && typeof r.registrations === 'object' ? r.registrations : {}) as Record<string, unknown>
     return {
       id: r.id, code: r.code, name: r.name, addressLine1: [r.addressLine1, r.addressLine2].filter(Boolean).join(', '),
-      cityLine: [r.city, [r.region, r.postalCode].filter(Boolean).join(' ')].filter(Boolean).join(', '), city: r.city,
-      phone: phone(r.phone), phoneHref: r.phone ? `tel:${r.phone.replace(/[^\d+]/g, '')}` : '',
-      timeZone: r.timeZone, zone, hours: hoursLines(r.calendar?.weeklyHours, zone),
+      cityLine: [r.city, [r.region, r.postalCode].filter(Boolean).join(' ')].filter(Boolean).join(', '), city: r.city, region: r.region ?? '', postalCode: r.postalCode ?? '',
+      phone: phone(r.phone), phoneE164: (r.phone ?? '').replace(/[^\d+]/g, ''), phoneHref: r.phone ? `tel:${r.phone.replace(/[^\d+]/g, '')}` : '',
+      timeZone: r.timeZone, zone, hours: hoursLines(r.calendar?.weeklyHours, zone), weekly: weeklyRows(r.calendar?.weeklyHours),
       barRegistration: registrations.barArdSavedAt ? realNumber(text(registrations.barArd)) : '', tagline: text(profile.tagline), about: text(profile.about),
     }
   })

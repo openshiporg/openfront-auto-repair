@@ -5,6 +5,8 @@ import { CheckRepair } from '../components/CheckRepair'
 import { ServiceRows, TeamLists } from '../components/Lists'
 import { Page } from '../components/Shell'
 import { getStorefront, shopPhoto, type Storefront, type StoreShop } from '../lib/data'
+import { siteOrigin } from '../lib/origin'
+import { jsonLdText, serviceJsonLd } from '../lib/seo'
 
 async function store(): Promise<Storefront> {
   const found = await getStorefront()
@@ -77,6 +79,7 @@ export async function ServicePage({ slug }: { slug: string }) {
         {service.bookable ? <Link href={`/book?service=${service.slug}`} className="sf-btn">Book this service</Link> : null}
         <Link href="/prices" className="sf-btn-line">All services and prices</Link>
       </div>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(serviceJsonLd(s, service, await siteOrigin())) }} />
     </Page>
   )
 }
