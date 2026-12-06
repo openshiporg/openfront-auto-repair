@@ -1,11 +1,11 @@
 import { heldPermissions } from '../../lib/guard';
-import Link from 'next/link';
+import { ShopForm } from './ShopForm';
 import { q } from '../../lib/server';
 import { Page, Row, Empty, Status, Meta, Section, Stat } from '../../components/ui';
 
 type Hours = { dow: number; open: string; close: string };
 type Shop = {
-  id: string; code: string; name: string; addressLine1: string; city: string; region: string; postalCode: string; phone: string; timeZone: string; status: string;
+  id: string; code: string; name: string; addressLine1: string; addressLine2: string; email: string; city: string; region: string; postalCode: string; phone: string; timeZone: string; status: string;
   registrations: Record<string, string> | null;
   calendar: { name: string; weeklyHours: Hours[] | null; coverageThrough: string | null; exceptions: { date: string; reason: string; closed: boolean; open: string; close: string }[] } | null;
   bays: { id: string; code: string; name: string; kind: string; active: boolean }[];
@@ -28,11 +28,11 @@ function hoursText(hours: Hours[] | null) {
   return runs.map(r => `${DAYS[r.from]}${r.to > r.from ? `–${DAYS[r.to]}` : ''} ${r.open}–${r.close}`).join(' · ');
 }
 
-/** Shops, their bays, hours, closures and staff. Edits go through the list screens; every edit is audited. */
+/** Shops, their bays, hours, closures and staff. The address, phone and hours are changed here in a form; every edit is audited. */
 export default async function ShopsPage() {
   const data = await q<{ shops: Shop[] }>(`{
     shops(orderBy: { code: asc }) {
-      id code name addressLine1 city region postalCode phone timeZone status registrations
+      id code name addressLine1 addressLine2 city region postalCode phone email timeZone status registrations
       calendar { name weeklyHours coverageThrough exceptions(orderBy: { date: asc }) { date reason closed open close } }
       bays(orderBy: { code: asc }) { id code name kind active }
       memberships(where: { status: { equals: "active" } }) { id status user { name } role { name } }
@@ -46,7 +46,7 @@ export default async function ShopsPage() {
       {data.shops.length ? data.shops.map(shop => {
         const upcoming = (shop.calendar?.exceptions ?? []).filter(e => e.date >= today).slice(0, 4);
         return (
-          <Section key={shop.id} title={shop.name} aside={mayEdit ? <Link href={`/dashboard/shops/${shop.id}`} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs underline md:min-h-0 md:min-w-0">Edit</Link> : null}>
+          <Section key={shop.id} title={shop.name} >
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               <Stat name="Status" value={<Status value={shop.status} />} />
               <Stat name="Bays" value={shop.bays.filter(b => b.active).length} />
@@ -60,6 +60,15 @@ export default async function ShopsPage() {
               </div>
               <Meta>{hoursText(shop.calendar?.weeklyHours ?? null)}</Meta>
             </Row>
+            {mayEdit ? (
+              <details className="border-b py-1">
+                <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium underline-offset-2 hover:underline">Change the address, phone or opening hours</summary>
+                <div className="pb-4 pt-2">
+                  <ShopForm shopId={shop.id} hours={shop.calendar?.weeklyHours ?? []}
+                    value={{ addressLine1: shop.addressLine1 ?? '', addressLine2: shop.addressLine2 ?? '', city: shop.city ?? '', region: shop.region ?? '', postalCode: shop.postalCode ?? '', phone: shop.phone ?? '', email: shop.email ?? '' }} />
+                </div>
+              </details>
+            ) : null}
             {shop.registrations ? (
               <Row>
                 <Meta>Registrations printed on estimates and invoices</Meta>
