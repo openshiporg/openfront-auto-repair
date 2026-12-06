@@ -14,10 +14,11 @@ type Item = { id: string; partNumber: string; sku: string; stock: { onHandMilli:
 
 const norm = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
-/** What every authorized job still needs: quote, order, receive, issue. Nothing is ordered for a job the customer has not approved. */
+/** What every authorized job still needs: quote, order, receive, issue. Nothing is ordered for a job the customer has not approved.
+ * Only work still to do is listed: a finished or voided job, or one on a repair order that is invoiced or closed, needs no parts. */
 export default async function PartsBoardPage() {
   const d = await q<{ jobs: Job[]; partQuotes: Quote[]; supplierOrderLines: OrderLine[]; jobTires: Tire[]; suppliers: Supplier[]; shopItems: Item[] }>(`{
-    jobs(where: { currentAuthorization: { id: { not: null } } }, orderBy: { updatedAt: desc }, take: 60) {
+    jobs(where: { currentAuthorization: { id: { not: null } }, status: { in: ["authorized", "in_progress", "needs_reauthorization"] }, repairOrder: { status: { in: ["checked_in", "in_service", "on_hold"] } } }, orderBy: { updatedAt: desc }, take: 60) {
       id number title repairOrder { id roNumber shop { id } } lines { id kind partNumber description quantityMilli isNewTire } currentAuthorization { id } }
     jobTires(take: 400) { id position tin job { id } }
     partQuotes(where: { status: { in: ["offered", "selected"] } }, orderBy: { createdAt: desc }, take: 300) { id job { id } partNumber status unitCostMinor coreChargeMinor availability source version supplier { id name } }

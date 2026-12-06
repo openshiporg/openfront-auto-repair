@@ -57,7 +57,7 @@ export default async function WebsitePage() {
                     <div className="pb-4 pt-1"><ServiceForm shopId={shop.id} service={{ id: s.id, name: s.name, description: s.description, price: dollars(s.fromPriceMinor), hours: hours(s.estimatedCentiHours), bookable: s.bookable, isPublished: s.isPublished }} /></div>
                   ) : <p className="pb-3 text-sm text-muted-foreground">{s.description || 'No description.'}</p>}
                 </details>
-              )) : <Empty>No prices on the website yet. Until you add one, customers see your canned jobs with “Request an estimate”.</Empty>}
+              )) : <Empty>No prices typed in for the website yet. Until you add one, customers see your canned jobs with a starting price worked out from your labor rates and parts prices.</Empty>}
               {held.canManagePolicies ? (
                 <div className="rounded-lg border p-4">
                   <h3 className="mb-3 text-sm font-medium">Add a service</h3>
