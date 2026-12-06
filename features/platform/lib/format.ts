@@ -116,3 +116,11 @@ const MONEY_LINES: Record<string, string> = {
   'tender.ach': 'Bank transfers received', 'tender.financing': 'Financing received', 'tender.other': 'Other payments received',
 }
 export const moneyLineLabel = (key: string) => MONEY_LINES[key] ?? label(key).replaceAll('.', ': ')
+
+/** A calendar day typed in an address (YYYY-MM-DD), or null when it is not a real day: 2026-13-45 is not. */
+export function realDay(text: string | null | undefined): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(text ?? ''));
+  if (!m) return null;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return Number(m[1]) >= 2000 && Number(m[1]) <= 2100 && d.toISOString().slice(0, 10) === m[0] ? m[0] : null;
+}

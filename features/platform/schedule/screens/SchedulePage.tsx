@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { q } from '../../lib/server';
-import { clock, hours, label, when } from '../../lib/format';
+import { clock, hours, label, when, realDay } from '../../lib/format';
 import { Page, Row, Empty, Status, Meta, Section, Tabs, Stat } from '../../components/ui';
 import { ActionButton } from '../../components/ActionButton';
 import { BookingForm } from './BookingForm';
@@ -25,7 +25,7 @@ export default async function SchedulePage({ searchParams }: { searchParams?: Pr
   const base = await q<{ shops: Shop[] }>(`{ shops(where: { status: { equals: "active" } }, orderBy: { code: asc }) { id code name timeZone calendar { weeklyHours } } }`);
   const shop = base.shops.find(s => s.code === params.shop) ?? base.shops[0];
   if (!shop) return <Page title="Schedule"><Empty>No shops yet. Use “Set up your shop” in the sidebar.</Empty></Page>;
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(params.date ?? '') ? params.date! : today(shop.timeZone);
+  const date = realDay(params.date) ?? today(shop.timeZone);
   const data = await q<{ bookingRules: { kind: string; value: unknown; appliesToDays: number[] | null }[]; appointments: Appointment[]; customers: { id: string; displayName: string; ownerships: { vehicle: { id: string; label: string } | null }[] }[] }>(`query($shop: ID!, $date: CalendarDay!) {
     appointments(where: { shop: { id: { equals: $shop } }, date: { equals: $date } }, orderBy: { startsAt: asc }) {
       id reference startsAt kind status version estimatedCentiHours concernText requestedServices source lead customer { id displayName } vehicle { id label } checkIn { reference }

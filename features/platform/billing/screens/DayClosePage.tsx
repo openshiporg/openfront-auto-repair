@@ -1,5 +1,5 @@
 import { q, orgTimeZone, holdsAny } from '../../lib/server';
-import { money, when, label } from '../../lib/format';
+import { money, when, label, realDay } from '../../lib/format';
 import { Page, Row, Empty, Meta, Section, Stat, Status, Tabs } from '../../components/ui';
 import { ActionButton } from '../../components/ActionButton';
 import { CloseDayForm, ReopenDayForm } from './BillingForms';
@@ -19,7 +19,7 @@ export default async function DayClosePage({ searchParams }: { searchParams?: Pr
   const { shops } = await q<{ shops: Shop[] }>(`{ shops(orderBy: { code: asc }) { id code name timeZone } }`);
   const shop = shops.find(s => s.id === params.shop) ?? shops[0];
   if (!shop) return <Page title="Day close"><Empty>No shop yet.</Empty></Page>;
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(params.date ?? '') ? params.date! : todayIn(shop.timeZone || tz);
+  const date = realDay(params.date) ?? todayIn(shop.timeZone || tz);
   const [summary, closes] = await Promise.all([
     q<{ shopDaySummary: { tenders: Record<string, string>; expectedCashMinor: string; unresolvedPayments: number } }>(`query($s: ID!, $d: String!) { shopDaySummary(shopId: $s, businessDate: $d) }`, { s: shop.id, d: date }).then(d => d.shopDaySummary),
     q<{ businessDayCloses: Close[] }>(`query($s: ID!) { businessDayCloses(where: { shop: { id: { equals: $s } } }, orderBy: { businessDate: desc }, take: 14) { id businessDate expectedCashMinor drawerCountMinor varianceMinor varianceReason status closedAt closedBy { name } } }`, { s: shop.id }).then(d => d.businessDayCloses),

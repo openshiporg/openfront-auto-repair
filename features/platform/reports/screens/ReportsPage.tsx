@@ -1,5 +1,5 @@
 import { q, holds } from '../../lib/server';
-import { money, label } from '../../lib/format';
+import { money, label, realDay } from '../../lib/format';
 import { Page, Row, Empty, Meta, Section, Status } from '../../components/ui';
 import { SaveSnapshot } from './Actions';
 
@@ -37,8 +37,8 @@ export default async function ReportsPage({ searchParams }: { searchParams?: Pro
   const { shops } = await q<{ shops: { id: string; name: string }[] }>(`{ shops(orderBy: { name: asc }) { id name } }`);
   const shop = shops.find((s) => s.id === params.shop) ?? shops[0];
   if (!shop) return <Page title="Reports"><Empty>No shops yet.</Empty></Page>;
-  const to = params.to ?? day(new Date());
-  const from = params.from ?? day(new Date(Date.now() - 29 * 86_400_000));
+  const to = realDay(params.to) ?? day(new Date());
+  const from = realDay(params.from) ?? day(new Date(Date.now() - 29 * 86_400_000));
   const report = await q<{ shopReports: Report }>(`query($s: ID!, $f: String!, $t: String!) { shopReports(shopId: $s, from: $f, to: $t) }`, { s: shop.id, f: from, t: to }).then((r) => r.shopReports).catch((e) => ({ error: String(e.message) }));
   const ties = can.canReadFinancials ? await q<{ shopTieOuts: { checks: Check[] } }>(`query($s: ID!) { shopTieOuts(shopId: $s) }`, { s: shop.id }).then((r) => r.shopTieOuts.checks).catch(() => null) : null;
   return (
