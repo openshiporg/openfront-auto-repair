@@ -3,6 +3,7 @@ import path from 'node:path'
 import { cache } from 'react'
 import { keystoneContext } from '@/features/keystone/context'
 import type { Db } from '@/features/keystone/lib/db'
+import { catalogFromPrices } from './catalogPrice'
 import { clock, duration, money, phone, zoneLabel } from './format'
 
 /*
@@ -110,6 +111,7 @@ export const getStorefront = cache(async (): Promise<Storefront | null> => {
     }
   })
   const shop = shops[0]
+  const primaryRow = visible[0]
   const shopIds = shops.map(s => s.id)
   const shopName = (id: string | null) => shops.find(s => s.id === id)?.name ?? ''
 
@@ -126,12 +128,19 @@ export const getStorefront = cache(async (): Promise<Storefront | null> => {
     // No published price list yet: the shop's own job catalog is what it sells, priced per vehicle on an estimate.
     const jobs = await db.cannedJob.findMany({
       where: { active: true, currentVersionId: { not: null }, OR: [{ shopId: null }, { shopId: { in: shopIds } }] },
-      orderBy: [{ category: 'asc' }, { name: 'asc' }], include: { currentVersion: { select: { customerDescription: true } } },
+      orderBy: [{ category: 'asc' }, { name: 'asc' }], include: { currentVersion: { select: { customerDescription: true, lines: true } } },
     })
-    services = jobs.map(j => ({
-      slug: slugOf(j.code || j.name), name: j.name, description: j.currentVersion?.customerDescription ?? '', price: '', priceMinor: null, time: '', centiHours: 100, bookable: true,
-      shopId: j.shopId, shopName: shopName(j.shopId), priceLine: 'Request an estimate',
-    }))
+    // Each job starts at what the shop's own rates, parts matrix and fees make it, the way an estimate is priced.
+    const from = await catalogFromPrices(db, primaryRow, jobs.map(j => ({ id: j.id, lines: j.currentVersion?.lines })))
+    services = jobs.map(j => {
+      const priced = from.get(j.id)
+      const time = priced ? duration(priced.centiHours) : ''
+      return {
+        slug: slugOf(j.code || j.name), name: j.name, description: j.currentVersion?.customerDescription ?? '', price: priced ? money(priced.priceMinor) : '', priceMinor: priced ? priced.priceMinor.toString() : null,
+        time, centiHours: priced && priced.centiHours > 0 ? priced.centiHours : 100, bookable: true,
+        shopId: j.shopId, shopName: shopName(j.shopId), priceLine: priceLine(priced ? priced.priceMinor : null, time, true),
+      }
+    })
   }
   // One row per slug: the first shop's entry wins when two shops publish the same service.
   services = services.filter((s, i) => s.slug && services.findIndex(o => o.slug === s.slug) === i)
