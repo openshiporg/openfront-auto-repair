@@ -37,6 +37,9 @@ export const PLATFORM_PAGE_PERMISSIONS = {
   time: [...LABOR], technicians: [...LABOR], 'pay-periods': [...LABOR], comebacks: [...LABOR],
   diagnosis: ['canDiagnose', 'canReadRepairOrders', 'canConfirmProposals'],
   proposals: ['canConfirmProposals', 'canManageAgents'],
+  // Assistants are set up by whoever manages them and used by whoever confirms their plans or diagnoses; other roles are refused the
+  // records on the server, so the page would tell them the shop has none.
+  agents: ['canManageAgents', 'canApproveAgentAutonomy', 'canConfirmProposals', 'canDiagnose'],
 } as const satisfies Record<string, readonly string[]>
 
 export type PagePermission = (typeof PLATFORM_PAGE_PERMISSIONS)[keyof typeof PLATFORM_PAGE_PERMISSIONS][number]

@@ -4,6 +4,8 @@ import { q, orgTimeZone } from '../../lib/server';
 import { when, money, percent, label } from '../../lib/format';
 import { Page, Row, Empty, Status, Meta, Section, Tabs, Stat } from '../../components/ui';
 import { ActionButton } from '../../components/ActionButton';
+import { DraftForm } from './DraftForm';
+import { fractionToPercent, minorToDollars } from '../lib/draft';
 
 /** Older published wording carried build notes; show the customer-facing text only. */
 const clean = (t: string) => t.replace(/\s*-\s*placeholder rate/gi, '').replace(/\s*Battery deposit amount: placeholder rate \(BUILD-PLAN[^)]*\)\.?/gi, '').replace(/\s*·\s*$/, '').trim();
@@ -14,12 +16,14 @@ type Kind = { kind: string; label: string; list: string; path: string; gql: stri
 /** One row per policy kind (lib/policy POLICY_KINDS). `path` is the generic list screen used to edit a draft. */
 const KINDS: Kind[] = [
   { kind: 'shop_policy', label: 'Shop policy', list: 'shopPolicyVersions', path: 'shop-policy-versions', gql: 'shopPolicy', pointer: 'shopPolicy', detail: 'diagnosisTrustThreshold noShowGraceMinutes promisedTimeRequired agentOrderLimitMinor agentAutonomy' },
-  { kind: 'labor_rates', label: 'Labor rates', list: 'laborRateClassSetVersions', path: 'labor-rate-class-set-versions', gql: 'laborRateClassSet', pointer: 'laborRateClassSet', detail: 'classes(orderBy: { rateMinor: asc }) { code name rateMinor isDefault }' },
+  { kind: 'labor_rates', label: 'Labor rates', list: 'laborRateClassSetVersions', path: 'labor-rate-class-set-versions', gql: 'laborRateClassSet', pointer: 'laborRateClassSet', detail: 'classes(orderBy: { rateMinor: asc }) { id code name rateMinor isDefault }' },
   { kind: 'parts_matrix', label: 'Parts matrix', list: 'partsMatrixVersions', path: 'parts-matrix-versions', gql: 'partsMatrix', pointer: 'partsMatrix', detail: 'tiers marginFloorPct' },
   { kind: 'fees', label: 'Fees', list: 'feePolicyVersions', path: 'fee-policy-versions', gql: 'feePolicy', pointer: 'feePolicy', detail: 'rules { code kind percent flatMinor perUnitMinor itemCategory taxTreatment invoiceText }' },
-  { kind: 'tax', label: 'Sales tax', list: 'taxRuleSetVersions', path: 'tax-rule-set-versions', gql: 'taxRuleSet', pointer: 'taxRuleSet', detail: 'rounding rules { taxable rate category { code name } }' },
-  { kind: 'warranty', label: 'Warranty', list: 'warrantyTermSetVersions', path: 'warranty-term-set-versions', gql: 'warrantyTermSet', pointer: 'warrantyTermSet', detail: 'terms { code name months miles }' },
+  { kind: 'tax', label: 'Sales tax', list: 'taxRuleSetVersions', path: 'tax-rule-set-versions', gql: 'taxRuleSet', pointer: 'taxRuleSet', detail: 'rounding rules { id taxable rate category { code name } }' },
+  { kind: 'warranty', label: 'Warranty', list: 'warrantyTermSetVersions', path: 'warranty-term-set-versions', gql: 'warrantyTermSet', pointer: 'warrantyTermSet', detail: 'terms { id code name months miles }' },
 ];
+/** Kinds whose draft is edited in a form on this page. */
+const FORM_KINDS = new Set(['labor_rates', 'tax', 'warranty']);
 const META = 'id versionNumber status version publishedAt notes author { name } publishedBy { name }';
 
 type Law = Version & { estimateThresholdMinor: string | null; toleranceRule: { kind: string; fixedMinor?: string; percent?: string; capMinor?: string; includesTax?: boolean } | null; requireOdometerIn: boolean; requireSignedWorkOrder: boolean; shopSuppliesGenericAllowed: boolean; recordRetentionYears: number; allowedAuthorizationMethods: string[] | null };
@@ -34,6 +38,17 @@ function tolerance(rule: Law['toleranceRule']) {
     case 'max_of': return `the greater of ${percent(rule.percent)} or ${money(rule.fixedMinor)}${rule.capMinor ? `, at most ${money(rule.capMinor)}` : ''}${tax}`;
     case 'min_of': return `the lesser of ${percent(rule.percent)} or ${money(rule.fixedMinor)}${tax}`;
     default: return label(rule.kind);
+  }
+}
+
+/** A draft's rows in a form, for the kinds staff change most (rates, tax, warranty). The other kinds open the record page. */
+function draftForm(kind: string, d: Record<string, any>) {
+  const notes = d.notes ?? '';
+  switch (kind) {
+    case 'labor_rates': return <DraftForm kind="labor_rates" versionId={d.id} notes={notes} rows={(d.classes ?? []).map((c: any) => ({ id: c.id, name: c.name || label(c.code), rate: minorToDollars(c.rateMinor), isDefault: Boolean(c.isDefault) }))} />;
+    case 'tax': return <DraftForm kind="tax" versionId={d.id} notes={notes} rows={(d.rules ?? []).map((r: any) => ({ id: r.id, name: r.category?.name ?? 'Other', taxable: Boolean(r.taxable), percent: fractionToPercent(r.rate) }))} />;
+    case 'warranty': return <DraftForm kind="warranty" versionId={d.id} notes={notes} rows={(d.terms ?? []).map((t: any) => ({ id: t.id, name: t.name || label(t.code), months: String(t.months ?? ''), miles: String(t.miles ?? '') }))} />;
+    default: return null;
   }
 }
 
@@ -134,11 +149,17 @@ export default async function PoliciesPage({ searchParams }: { searchParams?: Pr
           <Section key={k.kind} title={k.label} aside={
             !mayEdit ? null : draft
               ? <span className="flex flex-wrap items-center gap-2">
-                  <Link className="inline-flex min-h-11 items-center text-xs underline md:min-h-0" href={`/dashboard/${k.path}/${draft.id}`}>Edit draft v{draft.versionNumber}</Link>
+                  {FORM_KINDS.has(k.kind) ? null : <Link className="inline-flex min-h-11 items-center text-xs underline md:min-h-0" href={`/dashboard/${k.path}/${draft.id}`}>Edit draft v{draft.versionNumber}</Link>}
                   <ActionButton op="publishPolicyVersion" vars={{ kind: k.kind, versionId: draft.id, expectedVersion: draft.version }} confirm={`Publish ${k.label} v${draft.versionNumber}? New repair orders will use it.`}>Publish</ActionButton>
                 </span>
               : <ActionButton op="createPolicyDraft" vars={{ kind: k.kind, headId: shop.id }}>New draft</ActionButton>
           }>
+            {mayEdit && draft && FORM_KINDS.has(k.kind) ? (
+              <div className="space-y-2 border-b py-3">
+                <div className="flex flex-wrap items-center gap-2"><span className="font-medium">v{draft.versionNumber}</span><Status value="draft" /><Meta>Not in force until published.</Meta></div>
+                {draftForm(k.kind, draft)}
+              </div>
+            ) : null}
             {current ? (
               <Row>
                 <div className="min-w-0 flex-1 space-y-1">
