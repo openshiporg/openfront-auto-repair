@@ -13,7 +13,7 @@ type Time = { iso: string; label: string }
 export function BookPanel({ shopName, shopPhone, services, times }: {
   shopName: string
   shopPhone: string
-  services: { slug: string; name: string }[]
+  services: { slug: string; name: string; price: string }[]
   times: { waiter: Time[]; drop_off: Time[] }
 }) {
   const [kind, setKind] = React.useState<'waiter' | 'drop_off'>(times.waiter.length || !times.drop_off.length ? 'waiter' : 'drop_off')
@@ -43,7 +43,7 @@ export function BookPanel({ shopName, shopPhone, services, times }: {
             <Wrench size={26} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 lg:hidden" aria-hidden="true" />
             <select id="home-service" name="service" defaultValue="" className="sf-field !pl-[60px] lg:!pl-3">
               <option value="">Select a service</option>
-              {services.map(s => <option key={s.slug} value={s.slug}>{s.name}</option>)}
+              {services.map(s => <option key={s.slug} value={s.slug}>{s.name}{s.price ? ` · from ${s.price}` : ''}</option>)}
             </select>
           </div>
         </div>

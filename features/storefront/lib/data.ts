@@ -44,6 +44,8 @@ export type StoreService = {
   shopName: string
   /** Shown in the price column: a price with its time, or how to get one. */
   priceLine: string
+  /** What the starting price is made of: labor, parts and fees, each with its amount. Empty when the shop typed the price itself. */
+  covers: { label: string; detail: string; amount: string }[]
 }
 
 export type StorePerson = { name: string; title: string; role: 'technician' | 'advisor' }
@@ -121,7 +123,7 @@ export const getStorefront = cache(async (): Promise<Storefront | null> => {
     return {
       slug: s.slug || slugOf(s.name), name: s.name, description: s.description, price: s.fromPriceMinor === null ? '' : money(s.fromPriceMinor), priceMinor: s.fromPriceMinor?.toString() ?? null,
       time, centiHours: s.estimatedCentiHours && s.estimatedCentiHours > 0 ? s.estimatedCentiHours : 100, bookable: s.bookable, shopId: s.shopId, shopName: shopName(s.shopId),
-      priceLine: priceLine(s.fromPriceMinor, time, s.bookable),
+      priceLine: priceLine(s.fromPriceMinor, time, s.bookable), covers: [],
     }
   })
   if (!services.length) {
@@ -139,6 +141,7 @@ export const getStorefront = cache(async (): Promise<Storefront | null> => {
         slug: slugOf(j.code || j.name), name: j.name, description: j.currentVersion?.customerDescription ?? '', price: priced ? money(priced.priceMinor) : '', priceMinor: priced ? priced.priceMinor.toString() : null,
         time, centiHours: priced && priced.centiHours > 0 ? priced.centiHours : 100, bookable: true,
         shopId: j.shopId, shopName: shopName(j.shopId), priceLine: priceLine(priced ? priced.priceMinor : null, time, true),
+        covers: (priced?.rows ?? []).map(r => ({ label: r.label, detail: r.detail, amount: money(r.amountMinor) })),
       }
     })
   }

@@ -49,6 +49,25 @@ export async function ServicePage({ slug }: { slug: string }) {
       <p className="sf-num text-[26px]">{service.price ? (service.priceMinor === '0' ? 'Free' : `From ${service.price}`) : service.bookable ? 'Request an estimate' : 'Call for a price'}</p>
       {service.time ? <p className="text-[17px]">Takes about {service.time}.</p> : null}
       {service.description ? <p className="mt-4 max-w-[62ch] text-[18px]">{service.description}</p> : null}
+      {service.covers.length ? (
+        <section className="mt-7" aria-labelledby="covers">
+          <h2 id="covers" className="sf-label text-[17px]">What the price covers</h2>
+          <table className="sf-rows-soft mt-2 w-full text-[17px]">
+            <tbody>
+              {service.covers.map((row, i) => (
+                <tr key={i}>
+                  <th scope="row" className="py-2.5 pr-4 text-left font-normal">{row.label}{row.detail ? <span className="sf-dim block text-[15px]">{row.detail}</span> : null}</th>
+                  <td className="sf-num py-2.5 text-right align-top">{row.amount}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr><th scope="row" className="sf-label py-2.5 pr-4 text-left">Starting price, before sales tax</th><td className="sf-num py-2.5 text-right">{service.price}</td></tr>
+            </tfoot>
+          </table>
+          <p className="sf-dim mt-2 max-w-[62ch] text-[15px]">Worked out from our labor rates and parts prices. Your written estimate is priced for your own vehicle, and you approve it before we start.</p>
+        </section>
+      ) : null}
       <dl className="sf-rows-soft mt-6 text-[17px]">
         <div className="flex justify-between gap-4 py-2.5"><dt className="sf-label">Where</dt><dd className="text-right">{shop.name}, {shop.city}</dd></div>
         {s.warranty ? <div className="flex justify-between gap-4 py-2.5"><dt className="sf-label">Warranty</dt><dd className="text-right">{s.warranty}</dd></div> : null}

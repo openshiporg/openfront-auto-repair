@@ -28,3 +28,18 @@ describe('catalog from-prices', () => {
     expect(withGuideTimes([labor('L1', 'UNKNOWN')], times)).toBeNull()
   })
 })
+
+describe('what the price covers', () => {
+  it('shows labor hours, part quantities and brands, and drops zero rows', async () => {
+    const { priceRows } = await import('./catalogPrice')
+    const rows = priceRows([
+      { kind: 'labor', description: 'Front brake pads, replace', brand: '', soldCentiHours: 110, quantityMilli: 1000, extendedMinor: 18150n },
+      { kind: 'part', description: 'Front brake rotor', brand: 'Brembo', soldCentiHours: 0, quantityMilli: 2000, extendedMinor: 26000n },
+      { kind: 'part', description: 'Oil, quart', brand: 'Mobil 1', soldCentiHours: 0, quantityMilli: 6500, extendedMinor: 8060n },
+      { kind: 'fee', description: 'California tire fee', brand: '', soldCentiHours: 0, quantityMilli: 4000, extendedMinor: 700n },
+      { kind: 'fee', description: 'Nothing', brand: '', soldCentiHours: 0, quantityMilli: 1000, extendedMinor: 0n },
+    ])
+    expect(rows.map(r => r.detail)).toEqual(['1.1 h labor', '2 x Brembo', '6.5 x Mobil 1', ''])
+    expect(rows).toHaveLength(4)
+  })
+})

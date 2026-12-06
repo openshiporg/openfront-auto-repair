@@ -1,5 +1,5 @@
 import type { Db } from '@/features/keystone/lib/db'
-import { priceJob, type LineInput } from '@/features/keystone/lib/pricing'
+import { priceJob, type LineInput, type PricedLine } from '@/features/keystone/lib/pricing'
 import { parseLines, pricingPolicy } from '@/features/keystone/lib/repairOrders'
 
 /*
@@ -10,7 +10,21 @@ import { parseLines, pricingPolicy } from '@/features/keystone/lib/repairOrders'
  */
 
 export type GuideTime = { code: string; centiHours: number; rateClassCode: string; overlaps: { operationCode: string; deductCentiHours: number }[] }
-export type FromPrice = { priceMinor: bigint; centiHours: number }
+/** One row of what the figure is made of, as the customer reads it. Cost and margin never leave the server. */
+export type PriceRow = { label: string; detail: string; amountMinor: bigint }
+export type FromPrice = { priceMinor: bigint; centiHours: number; rows: PriceRow[] }
+
+const hoursText = (centi: number) => `${(centi / 100).toFixed(centi % 100 === 0 ? 0 : centi % 10 === 0 ? 1 : 2)} h labor`
+const quantityText = (milli: number) => (milli === 1000 ? '' : `${(milli / 1000).toFixed(milli % 1000 === 0 ? 0 : 1)} x`)
+
+/** Priced lines → rows for the customer: what is done or fitted, how much of it, and its price. */
+export function priceRows(lines: Pick<PricedLine, 'kind' | 'description' | 'brand' | 'soldCentiHours' | 'quantityMilli' | 'extendedMinor'>[]): PriceRow[] {
+  return lines.filter(l => l.extendedMinor !== 0n).map(l => ({
+    label: l.description,
+    detail: l.kind === 'labor' ? hoursText(l.soldCentiHours) : l.kind === 'fee' ? '' : [quantityText(l.quantityMilli), l.brand].filter(Boolean).join(' '),
+    amountMinor: l.extendedMinor,
+  }))
+}
 
 /** The shortest time on file per operation code: a "from" price starts at the quickest version of the job. */
 export function shortestTimes(rows: { code: string; centiHours: number; rateClassCode?: string | null; overlaps?: unknown }[]): Map<string, GuideTime> {
@@ -62,7 +76,7 @@ export async function catalogFromPrices(db: Db, shop: ShopPins, jobs: { id: stri
       if (!lines?.length) continue
       const price = priceJob(lines, policy)
       if (price.problems.length || price.subtotalMinor <= 0n) continue
-      prices.set(job.id, { priceMinor: price.subtotalMinor, centiHours: price.lines.filter(l => l.kind === 'labor').reduce((n, l) => n + l.soldCentiHours, 0) })
+      prices.set(job.id, { priceMinor: price.subtotalMinor, centiHours: price.lines.filter(l => l.kind === 'labor').reduce((n, l) => n + l.soldCentiHours, 0), rows: priceRows(price.lines) })
     } catch { /* not priceable from the catalog alone */ }
   }
   return prices

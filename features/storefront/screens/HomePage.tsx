@@ -14,7 +14,7 @@ export default async function HomePage() {
   const waiter = await openDays({ shopId: shop.id, kind: 'waiter', centiHours: 100, days: 2, perDay: 2 })
   const dropOff = await openDays({ shopId: shop.id, kind: 'drop_off', centiHours: 100, days: 2, perDay: 2 })
   const times = { waiter: nextTimes(waiter, 2), drop_off: nextTimes(dropOff, 2) }
-  const bookable = store.services.filter(s => s.bookable && (!s.shopId || s.shopId === shop.id)).map(s => ({ slug: s.slug, name: s.name }))
+  const bookable = store.services.filter(s => s.bookable && (!s.shopId || s.shopId === shop.id)).map(s => ({ slug: s.slug, name: s.name, price: s.price }))
   const tagline = shop.tagline || 'Honest service. Skilled technicians. Back on the road, faster.'
   const bay = shopPhoto('bay.jpg')
   const team = shopPhoto('team.jpg')

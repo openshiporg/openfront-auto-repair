@@ -6,7 +6,7 @@ import { bookRepair, loadOpenDays, type BookingState } from '../actions/booking'
 import type { OpenDay } from '../lib/availability'
 
 type Shop = { id: string; name: string; city: string; phone: string }
-type Service = { slug: string; name: string; priceLine: string; description: string; shopId: string | null }
+type Service = { slug: string; name: string; price: string; priceLine: string; description: string; shopId: string | null }
 
 const START: BookingState = { ok: false, message: '' }
 
@@ -110,7 +110,7 @@ export function BookForm({ shops, services, initial, initialDays }: {
         <label htmlFor="book-service" className="sf-label mb-1 block text-[16px]">Service</label>
         <select id="book-service" name="service" value={service} onChange={e => setService(e.target.value)} className="sf-field" {...bad('service')}>
           <option value="">Something else: I will describe it</option>
-          {services.map(s => <option key={s.slug} value={s.slug}>{s.name}</option>)}
+          {services.map(s => <option key={s.slug} value={s.slug}>{s.name}{s.price ? ` · from ${s.price}` : ''}</option>)}
         </select>
         {chosen ? <p className="mt-1 text-[15px]">{chosen.priceLine}{chosen.description ? `. ${chosen.description}` : ''}</p> : null}
         {why('service')}
