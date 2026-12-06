@@ -1,11 +1,13 @@
 import Link from 'next/link';
 import { q, orgTimeZone } from '../../lib/server';
-import { when, label } from '../../lib/format';
+import { when, label, money } from '../../lib/format';
+import { vehicleSearch } from '../../lib/search';
 import { Page, Row, Empty, Status, Meta, Section, Stat } from '../../components/ui';
 import { ActionButton } from '../../components/ActionButton';
 import { OdometerForm } from './OdometerForm';
 
 type Campaign = { nhtsaCampaignNumber: string; component: string; summary: string; consequence: string; remedy: string; reportReceivedDate: string | null; parkIt: boolean; parkOutSide: boolean };
+type Visit = { id: string; roNumber: string; status: string; openedAt: string | null; shop: { name: string; timeZone: string } | null; odometerIn: { value: number; unit: string } | null; concerns: { customerWords: string }[]; jobs: { title: string; status: string }[] };
 type Vehicle = {
   id: string; label: string; vin: string; vinValid: string; noVinReason: string; year: number | null; make: string; model: string; trim: string; engine: string; drivetrain: string; fuelType: string; bodyClass: string; color: string;
   lastOdometer: number | null; lastOdometerUnit: string; status: string; version: number;
@@ -31,18 +33,21 @@ const VIN_TEXT: Record<string, string> = { valid: 'VIN checks out', check_digit_
 /** Vehicles: VIN decode and NHTSA recalls (possible recalls by make, model and year; the VIN is not confirmed), owners and odometer history. */
 export default async function VehiclesPage({ searchParams }: { searchParams?: Promise<{ id?: string; q?: string }> }) {
   const params = (await searchParams) ?? {};
-  const search = (params.q ?? '').trim().toUpperCase().slice(0, 40);
-  const where = search ? '{ status: { equals: "active" }, OR: [{ vin: { contains: $q } }, { label: { contains: $q, mode: insensitive } }] }' : '{ status: { equals: "active" } }';
-  const vars = [search ? '$q: String!' : '', params.id ? '$id: ID!' : ''].filter(Boolean);
+  const search = (params.q ?? '').trim().slice(0, 60);
   const [data, tz] = await Promise.all([
-    q<{ vehicles: Omit<Vehicle, 'plates' | 'decodes' | 'odometerReadings'>[]; vehiclesCount: number; recalls: number; selected?: Vehicle | null }>(`query${vars.length ? `(${vars.join(', ')})` : ''} {
-      vehicles(where: ${where}, orderBy: [{ make: asc }, { model: asc }, { year: desc }], take: 60) { ${LIST} }
+    q<{ vehicles: Omit<Vehicle, 'plates' | 'decodes' | 'odometerReadings'>[]; vehiclesCount: number; recalls: number; selected?: Vehicle | null }>(`query($w: VehicleWhereInput!${params.id ? ', $id: ID!' : ''}) {
+      vehicles(where: $w, orderBy: [{ make: asc }, { model: asc }, { year: desc }], take: 60) { ${LIST} }
       vehiclesCount(where: { status: { equals: "active" } })
       recalls: vehiclesCount(where: { recallChecks: { some: { campaignCount: { gt: 0 } } } })
       ${params.id ? `selected: vehicle(where: { id: $id }) { ${DETAIL} }` : ''}
-    }`, { ...(search ? { q: search } : {}), ...(params.id ? { id: params.id } : {}) }),
+    }`, { w: vehicleSearch(search), ...(params.id ? { id: params.id } : {}) }),
     orgTimeZone(),
   ]);
+  // What was done to this vehicle before. Roles that may not read repair orders are refused them, and the section is left out.
+  const visits = params.id ? await q<{ repairOrders: Visit[]; invoices: { invoiceNumber: string; status: string; totalMinor: string; repairOrder: { id: string } | null }[] }>(`query($id: ID!) {
+    repairOrders(where: { vehicle: { id: { equals: $id } }, status: { not: { equals: "void" } } }, orderBy: { openedAt: desc }, take: 25) { id roNumber status openedAt shop { name timeZone } odometerIn { value unit } concerns { customerWords } jobs(where: { status: { notIn: ["voided", "declined"] } }) { title status } }
+    invoices(where: { repairOrder: { vehicle: { id: { equals: $id } } }, status: { not: { equals: "void" } } }) { invoiceNumber status totalMinor repairOrder { id } }
+  }`, { id: params.id }).catch(() => null) : null;
   const v = data.selected ?? null;
   const recall = v?.recallChecks[0];
   return (
@@ -96,6 +101,26 @@ export default async function VehiclesPage({ searchParams }: { searchParams?: Pr
             ))}
           </div>
 
+          {visits ? (
+            <Section title="Service history">
+              {visits.repairOrders.length ? visits.repairOrders.map(ro => {
+                const invoice = visits.invoices.find(i => i.repairOrder?.id === ro.id);
+                return (
+                  <Row key={ro.id} href={`/dashboard/platform/repair-orders/${ro.id}`}>
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2"><span className="font-mono text-sm">{ro.roNumber}</span><Meta>{when(ro.openedAt, ro.shop?.timeZone ?? tz, 'day')}{ro.odometerIn ? ` · ${ro.odometerIn.value.toLocaleString('en-US')} ${ro.odometerIn.unit}` : ''}{ro.shop ? ` · ${ro.shop.name}` : ''}</Meta></div>
+                      <div className="break-words text-sm">{ro.jobs.map(j => j.title).filter(Boolean).join(' · ') || ro.concerns[0]?.customerWords || 'No jobs yet'}</div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      {invoice ? <span className="font-mono text-sm">{money(invoice.totalMinor)}</span> : null}
+                      <Status value={invoice?.status ?? ro.status} />
+                    </div>
+                  </Row>
+                );
+              }) : <Empty>No repair orders for this vehicle yet.</Empty>}
+            </Section>
+          ) : null}
+
           <Section title="Odometer history">
             <OdometerForm vehicleId={v.id} last={v.lastOdometer} unit={v.lastOdometerUnit || 'mi'} />
             {v.odometerReadings.length ? v.odometerReadings.map((r, i) => (
@@ -110,7 +135,7 @@ export default async function VehiclesPage({ searchParams }: { searchParams?: Pr
 
       <Section title={search ? `Matching “${search}”` : 'Vehicles'} aside={
         <form className="flex gap-2" action="/dashboard/platform/vehicles">
-          <input name="q" defaultValue={search} placeholder="VIN or model" aria-label="Search vehicles by VIN or model" className="h-8 max-md:h-11 w-40 rounded-md border bg-background px-2 font-mono text-sm sm:w-56" />
+          <input name="q" defaultValue={search} placeholder="VIN, plate, model or owner" aria-label="Search vehicles by VIN, plate, model or owner" className="h-8 max-md:h-11 w-44 rounded-md border bg-background px-2 text-sm sm:w-60" />
         </form>
       }>
         {data.vehicles.length ? data.vehicles.map(x => (

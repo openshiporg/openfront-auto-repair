@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { EditCustomerForm } from './EditCustomerForm';
+import { customerSearch } from '../../lib/search';
 import { q, orgTimeZone, holds } from '../../lib/server';
 import { when, label, money } from '../../lib/format';
 import { Page, Row, Empty, Status, Meta, Section, Tabs, Stat } from '../../components/ui';
@@ -38,18 +39,17 @@ export default async function CustomersPage({ searchParams }: { searchParams?: P
   const params = (await searchParams) ?? {};
   const view = params.view === 'fleet' ? 'fleet' : 'people';
   const search = (params.q ?? '').trim().slice(0, 80);
-  const where = search ? `{ status: { equals: "active" }, OR: [{ displayName: { contains: $q, mode: insensitive } }, { companyName: { contains: $q, mode: insensitive } }] }` : '{ status: { equals: "active" } }';
   const held = await holds(['canMessageCustomers', 'canManageCustomers']);
   const mayRevoke = held.canMessageCustomers || held.canManageCustomers;
   const mayLink = held.canManageCustomers;
   const [data, tz] = await Promise.all([
-    q<{ customers: Customer[]; customersCount: number; businessAccounts: Account[]; shops: { id: string; code: string; name: string }[]; stopped: number }>(`query${search ? '($q: String!)' : ''} {
-      customers(where: ${where}, orderBy: { displayName: asc }, take: 60) { ${CUSTOMER} }
+    q<{ customers: Customer[]; customersCount: number; businessAccounts: Account[]; shops: { id: string; code: string; name: string }[]; stopped: number }>(`query($w: CustomerWhereInput!) {
+      customers(where: $w, orderBy: { displayName: asc }, take: 60) { ${CUSTOMER} }
       customersCount(where: { status: { equals: "active" } })
       businessAccounts(orderBy: { name: asc }) { id name accountNumber termsDays creditLimitMinor poRequired billingMode customersCount status }
       shops(orderBy: { code: asc }) { id code name }
       stopped: contactConsentsCount(where: { action: { equals: "revoked" }, method: { equals: "keyword_reply" } })
-    }`, search ? { q: search } : {}),
+    }`, { w: customerSearch(search) }),
     orgTimeZone(),
   ]);
   return (
@@ -81,7 +81,7 @@ export default async function CustomersPage({ searchParams }: { searchParams?: P
           <NewCustomerForm shops={data.shops} />
           <Section title={search ? `Matching “${search}”` : 'Customers'} aside={
             <form className="flex gap-2" action="/dashboard/platform/customers">
-              <input name="q" defaultValue={search} placeholder="Search by name" aria-label="Search customers by name" className="h-8 max-md:h-11 w-40 rounded-md border bg-background px-2 text-sm sm:w-56" />
+              <input name="q" defaultValue={search} placeholder="Name or phone" aria-label="Search customers by name or phone number" className="h-8 max-md:h-11 w-40 rounded-md border bg-background px-2 text-sm sm:w-56" />
             </form>
           }>
             {data.customers.length ? data.customers.map(c => (
@@ -126,11 +126,11 @@ export default async function CustomersPage({ searchParams }: { searchParams?: P
                 </div>
                 <div className="flex max-w-full flex-wrap items-center gap-3">
                   {mayLink ? <PortalLinkButton customerId={c.id} name={c.displayName} shopName={c.homeShop?.name ?? data.shops[0]?.name ?? ''} /> : null}
-                  {c.ownerships[0]?.vehicle ? <Link className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs underline md:min-h-0 md:min-w-0" href={`/dashboard/platform/vehicles?id=${c.ownerships[0].vehicle.id}`}>Vehicle</Link> : null}
+                  {c.ownerships.filter(o => o.vehicle).map(o => <Link key={o.vehicle!.id} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs underline md:min-h-0 md:min-w-0" href={`/dashboard/platform/vehicles?id=${o.vehicle!.id}`}>{c.ownerships.length > 1 ? o.vehicle!.label || 'Vehicle' : 'Vehicle'}</Link>)}
                   {mayLink ? <EditCustomerForm key={`${c.id}:${c.version}`} shops={data.shops} customer={{ id: c.id, version: c.version, kind: c.kind, firstName: c.firstName ?? '', lastName: c.lastName ?? '', companyName: c.companyName ?? '', preferredChannel: c.preferredChannel, notes: c.notes ?? '', homeShopId: c.homeShop?.id ?? '' }} /> : null}
                 </div>
               </Row>
-            )) : <Empty>{search ? 'Nobody matches that name.' : 'No customers yet. Add the first one above.'}</Empty>}
+            )) : <Empty>{search ? 'Nobody matches that name or phone number.' : 'No customers yet. Add the first one above.'}</Empty>}
           </Section>
         </>
       )}
