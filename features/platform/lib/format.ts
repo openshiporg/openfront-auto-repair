@@ -107,3 +107,12 @@ export function clock(hhmm: string) {
 }
 
 export const label = (value: string | null | undefined) => (value || '').replaceAll('_', ' ')
+
+/** The kinds of money line a day's export is made of, as a bookkeeper reads them (keys from features/keystone/lib/accounting.ts). */
+const MONEY_LINES: Record<string, string> = {
+  'sales.labor': 'Labor sales', 'sales.parts': 'Parts and tire sales', 'sales.fees': 'Fees (tire, battery, shop)', 'sales.sublet': 'Sublet sales',
+  'sales.discounts': 'Discounts', 'sales.tax': 'Sales tax collected', accounts_receivable: 'Accounts receivable', deposits: 'Customer deposits',
+  refunds: 'Refunds paid', credit_memos: 'Credit memos', 'tender.cash': 'Cash received', 'tender.check': 'Checks received', 'tender.card': 'Card payments received',
+  'tender.ach': 'Bank transfers received', 'tender.financing': 'Financing received', 'tender.other': 'Other payments received',
+}
+export const moneyLineLabel = (key: string) => MONEY_LINES[key] ?? label(key).replaceAll('.', ': ')

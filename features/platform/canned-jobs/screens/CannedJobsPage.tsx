@@ -47,13 +47,14 @@ export default async function CannedJobsPage({ searchParams }: { searchParams?: 
           {mayEdit ? <Section title="New canned job"><CannedJobEditor cannedJobId={null} name="" category="" kind="repair" description="" lines={[]} editingDraft={false} /></Section> : null}
           <Section title={`Canned jobs (${d.cannedJobs.length})`}>
             {d.cannedJobs.length ? d.cannedJobs.map(j => {
+              // Lines carry part cost, so a role without cost or catalog rights is refused them (null): the count is then left out, not shown as 0.
               const v = j.versions.find(x => x.status === 'published');
               const drafting = j.versions.some(x => x.status === 'draft');
               return (
                 <Row key={j.id} href={mayEdit ? `/dashboard/platform/canned-jobs?job=${j.id}` : undefined} className={j.active ? '' : 'opacity-60'}>
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2"><span className="font-medium">{j.name}</span></div>
-                    <Meta>{label(j.category) || 'uncategorized'} · {j.shop?.name ?? 'all shops'} · {v ? `version ${v.versionNumber}, ${(v.lines ?? []).length === 1 ? '1 line' : `${(v.lines ?? []).length} lines`}` : 'not published'}{drafting ? ' · draft in progress' : ''}</Meta>
+                    <Meta>{label(j.category) || 'uncategorized'} · {j.shop?.name ?? 'all shops'} · {v ? `version ${v.versionNumber}${v.lines ? `, ${v.lines.length === 1 ? '1 line' : `${v.lines.length} lines`}` : ''}` : 'not published'}{drafting ? ' · draft in progress' : ''}</Meta>
                   </div>
                   <span className="font-mono text-xs uppercase tracking-wide text-muted-foreground">{j.active ? 'In use' : 'Hidden'}</span>
                 </Row>

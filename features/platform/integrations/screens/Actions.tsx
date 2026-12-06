@@ -4,6 +4,7 @@ import * as React from 'react';
 import { FormError, inputClass, labelClass, useCommand } from '../../components/useCommand';
 import { pillClass } from '../../components/ActionButton';
 import { cn } from '@/lib/utils';
+import { moneyLineLabel } from '../../lib/format';
 
 const primary = cn(pillClass, 'bg-primary text-primary-foreground');
 const ACCT = ['/dashboard/platform/accounting'];
@@ -80,9 +81,9 @@ export function MappingForm({ shopId, sourceKeys, current }: { shopId: string; s
     <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); cmd.run({ shopId, mappings: Object.entries(rows).filter(([, v]) => v.accountCode.trim()).map(([sourceKey, v]) => ({ sourceKey, ...v })) }); }}>
       {sourceKeys.map((k) => (
         <div key={k} className="grid grid-cols-[7rem_1fr] items-center gap-2 text-sm md:grid-cols-[1fr_7rem_1fr]">
-          <span className="col-span-2 break-words font-medium first-letter:uppercase md:col-span-1">{k.replaceAll('_', ' ').replaceAll(':', ': ')}</span>
-          <input aria-label={`${k} account code`} className={inputClass} placeholder="Code" value={rows[k].accountCode} onChange={(e) => setRows({ ...rows, [k]: { ...rows[k], accountCode: e.target.value } })} />
-          <input aria-label={`${k} account name`} className={inputClass} placeholder="Account name" value={rows[k].accountName} onChange={(e) => setRows({ ...rows, [k]: { ...rows[k], accountName: e.target.value } })} />
+          <span className="col-span-2 break-words font-medium md:col-span-1">{moneyLineLabel(k)}</span>
+          <input aria-label={`${moneyLineLabel(k)} account code`} className={inputClass} placeholder="Code" value={rows[k].accountCode} onChange={(e) => setRows({ ...rows, [k]: { ...rows[k], accountCode: e.target.value } })} />
+          <input aria-label={`${moneyLineLabel(k)} account name`} className={inputClass} placeholder="Account name" value={rows[k].accountName} onChange={(e) => setRows({ ...rows, [k]: { ...rows[k], accountName: e.target.value } })} />
         </div>
       ))}
       <button className={primary} disabled={cmd.pending}>{cmd.pending ? 'Working' : 'Save mapping'}</button>
