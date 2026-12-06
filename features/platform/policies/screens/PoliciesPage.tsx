@@ -5,7 +5,7 @@ import { when, money, percent, label } from '../../lib/format';
 import { Page, Row, Empty, Status, Meta, Section, Tabs, Stat } from '../../components/ui';
 import { ActionButton } from '../../components/ActionButton';
 import { DraftForm } from './DraftForm';
-import { fractionToPercent, minorToDollars } from '../lib/draft';
+import { fractionToPercent, minorToDollars, multiplierInput } from '../lib/draft';
 
 /** Older published wording carried build notes; show the customer-facing text only. */
 const clean = (t: string) => t.replace(/\s*-\s*placeholder rate/gi, '').replace(/\s*Battery deposit amount: placeholder rate \(BUILD-PLAN[^)]*\)\.?/gi, '').replace(/\s*·\s*$/, '').trim();
@@ -18,12 +18,12 @@ const KINDS: Kind[] = [
   { kind: 'shop_policy', label: 'Shop policy', list: 'shopPolicyVersions', path: 'shop-policy-versions', gql: 'shopPolicy', pointer: 'shopPolicy', detail: 'diagnosisTrustThreshold noShowGraceMinutes promisedTimeRequired agentOrderLimitMinor agentAutonomy' },
   { kind: 'labor_rates', label: 'Labor rates', list: 'laborRateClassSetVersions', path: 'labor-rate-class-set-versions', gql: 'laborRateClassSet', pointer: 'laborRateClassSet', detail: 'classes(orderBy: { rateMinor: asc }) { id code name rateMinor isDefault }' },
   { kind: 'parts_matrix', label: 'Parts matrix', list: 'partsMatrixVersions', path: 'parts-matrix-versions', gql: 'partsMatrix', pointer: 'partsMatrix', detail: 'tiers marginFloorPct' },
-  { kind: 'fees', label: 'Fees', list: 'feePolicyVersions', path: 'fee-policy-versions', gql: 'feePolicy', pointer: 'feePolicy', detail: 'rules { code kind percent flatMinor perUnitMinor itemCategory taxTreatment invoiceText }' },
+  { kind: 'fees', label: 'Fees', list: 'feePolicyVersions', path: 'fee-policy-versions', gql: 'feePolicy', pointer: 'feePolicy', detail: 'rules { id code kind percent flatMinor perUnitMinor itemCategory taxTreatment invoiceText }' },
   { kind: 'tax', label: 'Sales tax', list: 'taxRuleSetVersions', path: 'tax-rule-set-versions', gql: 'taxRuleSet', pointer: 'taxRuleSet', detail: 'rounding rules { id taxable rate category { code name } }' },
   { kind: 'warranty', label: 'Warranty', list: 'warrantyTermSetVersions', path: 'warranty-term-set-versions', gql: 'warrantyTermSet', pointer: 'warrantyTermSet', detail: 'terms { id code name months miles }' },
 ];
 /** Kinds whose draft is edited in a form on this page. */
-const FORM_KINDS = new Set(['labor_rates', 'tax', 'warranty']);
+const FORM_KINDS = new Set(['labor_rates', 'tax', 'warranty', 'fees', 'parts_matrix', 'shop_policy']);
 const META = 'id versionNumber status version publishedAt notes author { name } publishedBy { name }';
 
 type Law = Version & { estimateThresholdMinor: string | null; toleranceRule: { kind: string; fixedMinor?: string; percent?: string; capMinor?: string; includesTax?: boolean } | null; requireOdometerIn: boolean; requireSignedWorkOrder: boolean; shopSuppliesGenericAllowed: boolean; recordRetentionYears: number; allowedAuthorizationMethods: string[] | null };
@@ -41,13 +41,21 @@ function tolerance(rule: Law['toleranceRule']) {
   }
 }
 
-/** A draft's rows in a form, for the kinds staff change most (rates, tax, warranty). The other kinds open the record page. */
+/** A draft in a form, in the units staff use. What each assistant may do on its own is set on the Assistants page, not here. */
 function draftForm(kind: string, d: Record<string, any>) {
   const notes = d.notes ?? '';
   switch (kind) {
     case 'labor_rates': return <DraftForm kind="labor_rates" versionId={d.id} notes={notes} rows={(d.classes ?? []).map((c: any) => ({ id: c.id, name: c.name || label(c.code), rate: minorToDollars(c.rateMinor), isDefault: Boolean(c.isDefault) }))} />;
     case 'tax': return <DraftForm kind="tax" versionId={d.id} notes={notes} rows={(d.rules ?? []).map((r: any) => ({ id: r.id, name: r.category?.name ?? 'Other', taxable: Boolean(r.taxable), percent: fractionToPercent(r.rate) }))} />;
     case 'warranty': return <DraftForm kind="warranty" versionId={d.id} notes={notes} rows={(d.terms ?? []).map((t: any) => ({ id: t.id, name: t.name || label(t.code), months: String(t.months ?? ''), miles: String(t.miles ?? '') }))} />;
+    case 'fees': return <DraftForm kind="fees" versionId={d.id} notes={notes} rows={(d.rules ?? []).map((r: any) => {
+      const unit = r.kind === 'per_unit' ? 'each' : r.kind === 'percent_of_base' ? 'percent' : 'flat';
+      return { id: r.id, name: label(r.code), unit, amount: unit === 'percent' ? fractionToPercent(r.percent) : minorToDollars(unit === 'each' ? r.perUnitMinor : r.flatMinor), invoiceText: clean(r.invoiceText || label(r.code)) };
+    })} />;
+    case 'parts_matrix': return <DraftForm kind="parts_matrix" versionId={d.id} notes={notes} marginFloor={fractionToPercent(d.marginFloorPct)}
+      rows={[...(d.tiers ?? [])].sort((a: any, b: any) => Number(BigInt(a.minCostMinor ?? 0) - BigInt(b.minCostMinor ?? 0))).map((t: any) => ({ upTo: t.maxCostMinor == null ? '' : minorToDollars(t.maxCostMinor), multiplier: multiplierInput(t.multiplier) }))} />;
+    case 'shop_policy': return <DraftForm kind="shop_policy" versionId={d.id} notes={notes} rows={[]}
+      value={{ trustPercent: fractionToPercent(d.diagnosisTrustThreshold), graceMinutes: String(d.noShowGraceMinutes ?? ''), promisedTimeRequired: Boolean(d.promisedTimeRequired), orderLimit: minorToDollars(d.agentOrderLimitMinor) }} />;
     default: return null;
   }
 }
