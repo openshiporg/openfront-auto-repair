@@ -6,6 +6,19 @@ Openfront Auto Repair runs an independent repair shop on one system: appointment
 
 Built on Next.js and KeystoneJS 6 with PostgreSQL.
 
+## Demo
+
+| | |
+|---|---|
+| **Storefront** | [auto-repair.openship.org](https://auto-repair.openship.org) |
+| **Dashboard** | [auto-repair.openship.org/dashboard](https://auto-repair.openship.org/dashboard) |
+| **User** | `owner@northgateautocare.com` |
+| **Password** | `xlHupTpJRQHR2ZlRUq6EPh` |
+
+[Learn more →](https://openship.org/products/openfront-auto-repair)
+
+[Documentation →](https://docs.openship.org/docs/openfront/auto-repair/)
+
 ## Status
 
 Early and moving fast. The foundation is in place:
