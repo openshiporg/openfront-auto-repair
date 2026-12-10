@@ -34,9 +34,8 @@ The sidebar card "Set up your shop" loads **Northgate Auto Group**, a fictitious
 
 It also loads 12 staff, 3 agent identities and 22 approval policies. Running it again changes nothing.
 
-## Not here yet
+## Built on top of this
 
-- Customer-facing pages (shop website, booking, estimate approval, payment, portals). The root URL redirects to the staff dashboard.
-- The APIs those pages will use arrive phase by phase.
+Repair orders, estimates, invoices and payments, parts, labor, fleet accounts, reports and the customer pages (booking, estimate approval, payment, portals). See `AGENTS.md` for where each lives.
 
 Customers, vehicles, scheduling and check-in: see [customers-and-scheduling.md](./customers-and-scheduling.md).

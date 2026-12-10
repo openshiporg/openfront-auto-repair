@@ -97,8 +97,19 @@ test('GraphQL errors log only a fixed message and admitted codes; no request/var
   } });
   const result = await instance.load('features/dashboard/lib/keystoneClient.ts').keystoneClient('query', { password: 'synthetic-password' });
   assert.equal(result.success, false);
-  assert.deepEqual(plain(instance.logs[0][1]), { message: 'Unable to complete the request. Please try again.', codes: ['FORBIDDEN'] });
+  assert.deepEqual(plain(instance.logs[0][1]), { message: 'Unable to complete the request. Please try again.', codes: ['FORBIDDEN'], kind: 'graphql' });
   assert.doesNotMatch(JSON.stringify([result, instance.logs]), /synthetic-|variables|headers|internal SQL|private@/);
+});
+
+test('the log says what kind of failure it was (timeout, network, HTTP status) in fixed words, never the error text', () => {
+  const { safeErrorSummary } = sandbox().load('features/dashboard/lib/security.ts');
+  const kind = error => plain(safeErrorSummary(error)).kind;
+  assert.equal(kind(new Error('Internal GraphQL request timed out')), 'timeout');
+  assert.equal(kind(Object.assign(new Error('This operation was aborted'), { name: 'AbortError' })), 'timeout');
+  assert.equal(kind(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } })), 'network');
+  assert.equal(kind(Object.assign(new Error('synthetic-password'), { response: { status: 503 } })), 'http_503');
+  assert.equal(kind(new Error('synthetic-password')), 'other');
+  assert.doesNotMatch(JSON.stringify(safeErrorSummary(Object.assign(new Error('synthetic-password timed out'), { cause: { code: 'synthetic-code' } }))), /synthetic-/);
 });
 
 test('multipart GraphQL failures and thrown fetch errors are also sanitized', async () => {

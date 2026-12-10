@@ -7,7 +7,24 @@ const SAFE_CODES = new Set([
   'KS_AUTHENTICATION_FAILURE', 'KS_USER_INPUT_ERROR',
 ]);
 
-export function safeErrorSummary(error: unknown): { message: string; codes: string[] } {
+/**
+ * What kind of failure it was, from a fixed list of words (never the error's own text): a request that ran out of
+ * time, one that never reached the server, an HTTP status, or a GraphQL answer with errors. Without this the log
+ * cannot tell a slow server from a refused query.
+ */
+function failureKind(error: unknown, hasGraphQLErrors: boolean): string {
+  const e = error as { name?: unknown; message?: unknown; cause?: { name?: unknown; message?: unknown; code?: unknown }; response?: { status?: unknown } } | null;
+  const words = [e?.name, e?.message, e?.cause?.name, e?.cause?.message].filter((w): w is string => typeof w === 'string').join(' ');
+  if (/timed out|TimeoutError|AbortError|aborted/i.test(words)) return 'timeout';
+  const code = typeof e?.cause?.code === 'string' ? e.cause.code : '';
+  if (/^(ECONNREFUSED|ECONNRESET|EPIPE|ETIMEDOUT|UND_ERR_[A-Z_]+)$/.test(code) || /fetch failed/i.test(words)) return 'network';
+  if (hasGraphQLErrors) return 'graphql';
+  const status = e?.response?.status;
+  if (typeof status === 'number' && status >= 400 && status <= 599) return `http_${status}`;
+  return 'other';
+}
+
+export function safeErrorSummary(error: unknown): { message: string; codes: string[]; kind: string } {
   const errors = (error as { response?: { errors?: unknown } } | null)?.response?.errors;
   const codes = Array.isArray(errors)
     ? errors.flatMap((entry) => {
@@ -16,7 +33,7 @@ export function safeErrorSummary(error: unknown): { message: string; codes: stri
       })
     : [];
   // Deliberately use a fixed message, not error.message or GraphQL/provider text.
-  return { message: PUBLIC_REQUEST_ERROR, codes: [...new Set(codes)] };
+  return { message: PUBLIC_REQUEST_ERROR, codes: [...new Set(codes)], kind: failureKind(error, Array.isArray(errors) && errors.length > 0) };
 }
 
 // Keystone codes whose messages are written for the person filling the form.

@@ -21,22 +21,9 @@ Built on Next.js and KeystoneJS 6 with PostgreSQL.
 
 ## Status
 
-Early and moving fast. The foundation is in place:
-- shops, bays and hours;
-- roles with separated duties;
-- a hash-chained audit log;
-- maker-checker approvals;
-- exact money;
-- the authorized-amount ceiling.
+In use on the demo above, end to end: a customer books online; staff confirm, check the car in and open a repair order; jobs are priced, sent as an estimate and authorized; technicians do the work; the invoice is finalized and paid by card, cash or check; refunds and credit memos; the vehicle is released and the day is closed against the drawer count. Parts, stock and supplier orders, the time clock and pay periods, fleet accounts and statements, reports and the accounting export are in place too.
 
-Customers, vehicles, scheduling and check-in are also in place:
-- customers and fleet accounts, with per-channel texting consent (STOP is honoured);
-- vehicles with VIN check digits, NHTSA decoding and recall checks, and odometer history;
-- appointments with per-shop capacity (drop-offs, waiters per hour, bay hours);
-- tablet check-in with the customer's signature on the work order and the state's wording;
-- versioned shop policies (labor rates, parts matrix, fees, sales tax, warranty) and state rules.
-
-See [docs/foundation.md](./docs/foundation.md) and [docs/customers-and-scheduling.md](./docs/customers-and-scheduling.md). Repair orders, inspections and estimates are next.
+What a growing shop would add next is listed as extension points in the backlog. [AGENTS.md](./AGENTS.md) says where everything lives and how to add a feature. Background: [docs/foundation.md](./docs/foundation.md), [docs/customers-and-scheduling.md](./docs/customers-and-scheduling.md).
 
 ## Development
 
