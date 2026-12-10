@@ -42,3 +42,30 @@ export function checkShopContact(input: ShopContactInput): Checked {
   hours.sort((a, b) => a.dow - b.dow);
   return { ok: true, shop: { addressLine1, addressLine2: clean(input.addressLine2, 200), city, region, postalCode: clean(input.postalCode, 12), phone, email }, hours };
 }
+
+export type ShopRegistrationsInput = { shopId: string; barArd: string; epaId: string; sellerPermit: string; tireFeeAccount: string };
+export const REGISTRATION_FIELDS = [
+  ['barArd', 'State repair dealer registration'],
+  ['epaId', 'EPA ID number'],
+  ['sellerPermit', "Seller's permit"],
+  ['tireFeeAccount', 'Tire fee account'],
+] as const;
+
+// "CAR000000000", "SR-XX-000-000000": a number left over from an example, not one an agency issued.
+const fillerNumber = (v: string) => !/[1-9]/.test(v) || /(^|[^A-Z])X{2,}([^A-Z]|$)/i.test(v);
+
+/**
+ * The numbers a shop prints on estimates and invoices. Each is optional (empty is not printed); what is typed
+ * must look like an issued number. Other keys already stored on the shop are kept.
+ */
+export function checkShopRegistrations(input: ShopRegistrationsInput, stored: Record<string, unknown> | null, now = new Date()):
+  { ok: true; registrations: Record<string, unknown> } | { ok: false; error: string } {
+  const registrations: Record<string, unknown> = { ...(stored ?? {}) };
+  for (const [key, label] of REGISTRATION_FIELDS) {
+    const value = clean(input[key], 40);
+    if (value && fillerNumber(value)) return { ok: false, error: `${label}: "${value}" is not an issued number. Enter the number on your certificate, or leave it empty.` };
+    if (key === 'barArd' && value !== String(stored?.barArd ?? '')) registrations.barArdSavedAt = value ? now.toISOString() : null;
+    registrations[key] = value;
+  }
+  return { ok: true, registrations };
+}

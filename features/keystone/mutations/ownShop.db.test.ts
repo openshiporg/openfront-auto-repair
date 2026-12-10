@@ -19,6 +19,9 @@ describe('readOwnShop', () => {
     expect(() => readOwnShop({ ...INPUT, code: 'V' })).toThrow(/2 to 5 letters/)
     expect(() => readOwnShop({ ...INPUT, laborRate: 'abc' })).toThrow(/labor rate/)
     expect(() => readOwnShop({ ...INPUT, closes: '07:00' })).toThrow(/Opening hours/)
+    expect(shop.registrations).toEqual({})
+    expect(readOwnShop({ ...INPUT, barArd: ' ARD 00311207 ', epaId: '' }).registrations).toEqual({ barArd: 'ARD 00311207' })
+    expect(() => readOwnShop({ ...INPUT, epaId: 'CAR000000000' })).toThrow(/EPA ID number/)
   })
 })
 

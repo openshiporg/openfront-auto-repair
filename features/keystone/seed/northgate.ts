@@ -20,7 +20,7 @@ export const SHOPS = [
   {
     id: 'seed_shop_nga', code: 'NGA', name: 'Northgate Auto Care', legalName: 'Northgate Auto Group LLC',
     addressLine1: '2215 Northgate Blvd', city: 'Sacramento', region: 'CA', postalCode: '95833', phone: '+19165550142', email: 'service@northgateautocare.com',
-    registrations: { barArd: 'ARD 00296814', epaId: 'CAR000000000', sellerPermit: 'SR-XX-000-000000', tireFeeAccount: 'TF-000000' },
+    registrations: { barArd: 'ARD 00296814' },
     weeklyHours: WEEKDAY('07:30', '18:00', ['08:00', '16:00']),
     bays: [
       ...Array.from({ length: 6 }, (_, i) => ({ code: `B${i + 1}`, name: `Bay ${i + 1}`, kind: 'general' })),
@@ -31,7 +31,7 @@ export const SHOPS = [
   {
     id: 'seed_shop_ngt', code: 'NGT', name: 'Northgate Tire & Lube', legalName: 'Northgate Auto Group LLC',
     addressLine1: '480 Galleria Way', city: 'Roseville', region: 'CA', postalCode: '95678', phone: '+19165550178', email: 'roseville@northgateautocare.com',
-    registrations: { barArd: 'ARD-000001', epaId: 'CAR000000001', sellerPermit: 'SR-XX-000-000001', tireFeeAccount: 'TF-000001' },
+    registrations: { barArd: 'ARD-000001' },
     weeklyHours: WEEKDAY('08:00', '18:00', ['08:00', '16:00']),
     bays: [
       { code: 'T1', name: 'Tire bay 1', kind: 'tire' },

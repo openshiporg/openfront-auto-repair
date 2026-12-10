@@ -66,6 +66,7 @@ export async function issueEstimate(uow: UnitOfWork, actor: Actor, input: { repa
   if (input.jobIds?.length && chosen.length !== input.jobIds.length) throw new DomainError(Codes.INVALID_INPUT, 'Some jobs are not on this repair order or are closed.', { field: 'jobIds' })
 
   const missing = await disclosureProblems(tx, ro, chosen.map(j => j.id))
+  if (missing.length === 1 && missing[0] === 'shop_registration_number') throw new DomainError(Codes.DISCLOSURE_MISSING, "The estimate can't be sent yet: this state requires the shop's repair dealer registration number on it. Enter it under Shops, Change the registration numbers.", { problems: missing, missing })
   if (missing.length) throw new DomainError(Codes.DISCLOSURE_MISSING, `The estimate can't be sent yet: ${missing.slice(0, 4).join('; ')}${missing.length > 4 ? '…' : ''}.`, { problems: missing, missing })
   await assertDiagnosisCleared(tx, chosen.map(j => j.id))
   const unpriced = chosen.filter(j => !j.contentHash || j.status === 'draft')

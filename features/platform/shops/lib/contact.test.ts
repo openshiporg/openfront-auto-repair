@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkShopContact, toE164 } from './contact'
+import { checkShopContact, checkShopRegistrations, toE164 } from './contact'
 
 const base = { shopId: 's', addressLine1: ' 2215 Northgate Blvd ', addressLine2: '', city: 'Sacramento', region: 'ca', postalCode: '95833', phone: '(916) 555-0142', email: '', hours: [{ dow: 6, open: '08:00', close: '16:00' }, { dow: 1, open: '07:30', close: '18:00' }] }
 
@@ -28,5 +28,23 @@ describe('shop contact form', () => {
   })
   it('accepts a shop closed every day', () => {
     expect(checkShopContact({ ...base, hours: [] })).toMatchObject({ ok: true, hours: [] })
+  })
+})
+
+describe('shop registration numbers', () => {
+  const typed = { shopId: 's', barArd: ' ARD 00296814 ', epaId: '', sellerPermit: '', tireFeeAccount: '' }
+  const now = new Date('2026-12-10T01:00:00Z')
+  it('keeps other stored keys, trims, and stores an empty number as empty', () => {
+    expect(checkShopRegistrations(typed, { barArd: 'ARD 00296814', epaId: 'CAR000000000', other: ['x'] }, now))
+      .toEqual({ ok: true, registrations: { barArd: 'ARD 00296814', epaId: '', sellerPermit: '', tireFeeAccount: '', other: ['x'] } })
+  })
+  it('notes when the dealer registration was typed by staff, so the website may show it', () => {
+    expect(checkShopRegistrations({ ...typed, barArd: 'ARD 00311207' }, { barArd: 'ARD 00296814' }, now)).toMatchObject({ ok: true, registrations: { barArd: 'ARD 00311207', barArdSavedAt: '2026-12-10T01:00:00.000Z' } })
+    expect(checkShopRegistrations({ ...typed, barArd: '' }, { barArd: 'ARD 00296814', barArdSavedAt: 'x' }, now)).toMatchObject({ ok: true, registrations: { barArd: '', barArdSavedAt: null } })
+  })
+  it('refuses a number that is only zeros or has XX in it', () => {
+    expect(checkShopRegistrations({ ...typed, epaId: 'CAR000000000' }, {}, now)).toEqual({ ok: false, error: 'EPA ID number: "CAR000000000" is not an issued number. Enter the number on your certificate, or leave it empty.' })
+    expect(checkShopRegistrations({ ...typed, sellerPermit: 'SR-XX-000-000001' }, {}, now).ok).toBe(false)
+    expect(checkShopRegistrations({ ...typed, epaId: 'CAL000412873', sellerPermit: '102-345678' }, {}, now).ok).toBe(true)
   })
 })

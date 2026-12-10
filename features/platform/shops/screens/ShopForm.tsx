@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { FormError, inputClass, labelClass } from '../../components/useCommand';
 import { pillClass } from '../../components/ActionButton';
-import { saveShopContact } from '../actions/shop';
-import type { DayHours } from '../lib/contact';
+import { saveShopContact, saveShopRegistrations } from '../actions/shop';
+import { REGISTRATION_FIELDS, type DayHours } from '../lib/contact';
 
 // Monday first, the way a shop reads its week.
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
@@ -66,6 +66,40 @@ export function ShopForm({ shopId, value, hours }: { shopId: string; value: Shop
         ))}
       </fieldset>
 
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 md:col-span-2">
+        <button type="submit" disabled={pending} className={cn(pillClass, 'bg-primary text-primary-foreground')}>{pending ? 'Saving' : 'Save'}</button>
+        {saved ? <span role="status" className="text-sm text-emerald-700 dark:text-emerald-400">Saved</span> : null}
+      </div>
+      <div className="md:col-span-2"><FormError error={error} /></div>
+    </form>
+  );
+}
+
+export type ShopRegistrationsValue = { barArd: string; epaId: string; sellerPermit: string; tireFeeAccount: string };
+
+/** The shop's own registration numbers, as printed on estimates and invoices. An empty one is not printed. */
+export function ShopRegistrationsForm({ shopId, value }: { shopId: string; value: ShopRegistrationsValue }) {
+  const router = useRouter();
+  const [v, setV] = React.useState(value);
+  const [pending, start] = React.useTransition();
+  const [error, setError] = React.useState('');
+  const [saved, setSaved] = React.useState(false);
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(''); setSaved(false);
+    start(async () => {
+      const r = await saveShopRegistrations({ shopId, ...v });
+      if (!r.ok) { setError(r.error); return; }
+      setSaved(true); router.refresh();
+    });
+  }
+
+  return (
+    <form className="grid gap-3 md:grid-cols-2" onSubmit={submit}>
+      {REGISTRATION_FIELDS.map(([key, label]) => (
+        <label key={key} className={labelClass}>{label}<input maxLength={40} autoComplete="off" className={inputClass} value={v[key]} onChange={e => { setSaved(false); setV(o => ({ ...o, [key]: e.target.value })); }} /></label>
+      ))}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 md:col-span-2">
         <button type="submit" disabled={pending} className={cn(pillClass, 'bg-primary text-primary-foreground')}>{pending ? 'Saving' : 'Save'}</button>
         {saved ? <span role="status" className="text-sm text-emerald-700 dark:text-emerald-400">Saved</span> : null}

@@ -53,6 +53,7 @@ const add = (total: Counts, part: Counts) => {
 export type OwnShopInput = {
   name: string; code: string; legalName?: string; addressLine1: string; city: string; region: string; postalCode: string; phone: string; email?: string
   timeZone?: string; opens?: string; closes?: string; saturday?: boolean; laborRate: string; taxRate: string
+  barArd?: string; epaId?: string; sellerPermit?: string
 }
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -77,8 +78,15 @@ export function readOwnShop(input: OwnShopInput) {
   if (!rate || rate.lte(0) || rate.gt(1000) || rate.decimalPlaces() > 2) throw bad('laborRate', 'Put in your hourly labor rate, for example 165.')
   const tax = decOrNull(text(input.taxRate).replace(/%$/, ''))
   if (!tax || tax.lt(0) || tax.gte(20) || tax.decimalPlaces() > 4) throw bad('taxRate', 'Put in your sales tax rate in percent, for example 8.75.')
+  // The shop's own numbers, printed on estimates and invoices. Optional here; changed later under Shops.
+  const registrations: Record<string, string> = {}
+  for (const [key, label] of [['barArd', 'state repair dealer registration'], ['epaId', 'EPA ID number'], ['sellerPermit', "seller's permit"]] as const) {
+    const value = text(input[key]).slice(0, 40)
+    if (value && !/[1-9]/.test(value)) throw bad(key, `Put in the ${label} from your certificate, or leave it empty.`)
+    if (value) registrations[key] = value
+  }
   return {
-    name, code, legalName: text(input.legalName) || name, addressLine1, city, region, postalCode, phone, email,
+    registrations, name, code, legalName: text(input.legalName) || name, addressLine1, city, region, postalCode, phone, email,
     timeZone: text(input.timeZone) || 'America/Los_Angeles', opens, closes, saturday: Boolean(input.saturday),
     laborRateMinor: BigInt(toScale(rate.times(100), 0)), taxRate: toScale(tax.div(100), 'pct'),
   }
@@ -106,7 +114,8 @@ export async function startOwnShop(_root: unknown, args: { input: OwnShopInput; 
       await tx.shop.create({
         data: {
           id, code: shop.code, name: shop.name, legalName: shop.legalName, addressLine1: shop.addressLine1, city: shop.city, region: shop.region, postalCode: shop.postalCode,
-          phone: shop.phone, email: shop.email, timeZone: shop.timeZone, registrations: {}, isPublished: true, calendarId: calendar.id,
+          phone: shop.phone, email: shop.email, timeZone: shop.timeZone, isPublished: true,
+          registrations: shop.registrations.barArd ? { ...shop.registrations, barArdSavedAt: now.toISOString() } : shop.registrations, calendarId: calendar.id,
         },
       })
       await tx.bay.createMany({ data: [1, 2, 3].map(n => ({ id: `${id}_b${n}`, shopId: id, code: `B${n}`, name: `Bay ${n}`, kind: 'general', active: true })) })

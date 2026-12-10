@@ -1,5 +1,5 @@
 import { heldPermissions } from '../../lib/guard';
-import { ShopForm } from './ShopForm';
+import { ShopForm, ShopRegistrationsForm } from './ShopForm';
 import { q } from '../../lib/server';
 import { Page, Row, Empty, Status, Meta, Section, Stat } from '../../components/ui';
 
@@ -13,7 +13,8 @@ type Shop = {
 };
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const REGISTRATION_LABELS: Record<string, string> = { barArd: 'BAR ARD', epaId: 'EPA ID', sellerPermit: "Seller's permit", tireFeeAccount: 'Tire fee account' };
+const REGISTRATION_LABELS: Record<string, string> = { barArd: 'Repair dealer registration', epaId: 'EPA ID', sellerPermit: "Seller's permit", tireFeeAccount: 'Tire fee account' };
+const printed = (r: Record<string, string> | null) => Object.entries(r ?? {}).filter(([k, v]) => REGISTRATION_LABELS[k] && v).map(([k, v]) => `${REGISTRATION_LABELS[k]} ${v}`).join(' · ');
 
 /** Opening hours grouped into runs of identical days: "Mon–Fri 07:30–18:00 · Sat 08:00–14:00". */
 function hoursText(hours: Hours[] | null) {
@@ -69,11 +70,18 @@ export default async function ShopsPage() {
                 </div>
               </details>
             ) : null}
-            {shop.registrations ? (
-              <Row>
-                <Meta>Registrations printed on estimates and invoices</Meta>
-                <Meta>{Object.entries(shop.registrations).filter(([k, v]) => !k.endsWith("SavedAt") && v).map(([k, v]) => `${REGISTRATION_LABELS[k] ?? k} ${v}`).join(' · ')}</Meta>
-              </Row>
+            <Row>
+              <Meta>Registration numbers printed on estimates and invoices</Meta>
+              <Meta>{printed(shop.registrations) || 'None entered yet'}</Meta>
+            </Row>
+            {mayEdit ? (
+              <details className="border-b py-1">
+                <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium underline-offset-2 hover:underline">Change the registration numbers</summary>
+                <div className="pb-4 pt-2">
+                  <ShopRegistrationsForm shopId={shop.id}
+                    value={{ barArd: shop.registrations?.barArd ?? '', epaId: shop.registrations?.epaId ?? '', sellerPermit: shop.registrations?.sellerPermit ?? '', tireFeeAccount: shop.registrations?.tireFeeAccount ?? '' }} />
+                </div>
+              </details>
             ) : null}
             <Row>
               <Meta>Bays</Meta>

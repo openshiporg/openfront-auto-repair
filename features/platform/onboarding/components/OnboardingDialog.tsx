@@ -13,7 +13,7 @@ type Step = 'review' | 'running' | 'done'
 type Mode = 'own' | 'example'
 
 const OWN_MUTATION = 'mutation StartOwnShop($input: JSON!, $idempotencyKey: String!) { startOwnShop(input: $input, idempotencyKey: $idempotencyKey) }'
-const BLANK = { name: '', code: '', addressLine1: '', city: '', region: '', postalCode: '', phone: '', email: '', opens: '08:00', closes: '17:30', saturday: false, laborRate: '', taxRate: '' }
+const BLANK = { name: '', code: '', addressLine1: '', city: '', region: '', postalCode: '', phone: '', email: '', opens: '08:00', closes: '17:30', saturday: false, laborRate: '', taxRate: '', barArd: '', epaId: '', sellerPermit: '' }
 const field = 'h-11 w-full rounded-md border bg-background px-3 text-base sm:h-9 sm:text-sm'
 const codeFrom = (name: string) => name.replace(/[^A-Za-z ]/g, '').split(/\s+/).filter(Boolean).map(w => w[0]).join('').toUpperCase().slice(0, 5).padEnd(2, 'X')
 
@@ -95,6 +95,10 @@ const OnboardingDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ 
               <label className="flex min-h-11 items-center gap-2 self-end text-sm sm:col-span-2"><input type="checkbox" className="size-5" checked={form.saturday} onChange={e => set({ saturday: e.target.checked })} />Open Saturdays</label>
               <label className="space-y-1 text-sm sm:col-span-3"><span className="font-medium">Labor rate ($ per hour)</span><input required inputMode="decimal" className={field} placeholder="165" value={form.laborRate} onChange={e => set({ laborRate: e.target.value })} /></label>
               <label className="space-y-1 text-sm sm:col-span-3"><span className="font-medium">Sales tax on parts (%)</span><input required inputMode="decimal" className={field} placeholder="8.75" value={form.taxRate} onChange={e => set({ taxRate: e.target.value })} /></label>
+              <label className="space-y-1 text-sm sm:col-span-6"><span className="font-medium">State repair dealer registration <span className="font-normal text-muted-foreground">(optional)</span></span><input className={field} maxLength={40} value={form.barArd} onChange={e => set({ barArd: e.target.value })} autoComplete="off" /></label>
+              <label className="space-y-1 text-sm sm:col-span-3"><span className="font-medium">EPA ID number <span className="font-normal text-muted-foreground">(optional)</span></span><input className={field} maxLength={40} value={form.epaId} onChange={e => set({ epaId: e.target.value })} autoComplete="off" /></label>
+              <label className="space-y-1 text-sm sm:col-span-3"><span className="font-medium">Seller&apos;s permit <span className="font-normal text-muted-foreground">(optional)</span></span><input className={field} maxLength={40} value={form.sellerPermit} onChange={e => set({ sellerPermit: e.target.value })} autoComplete="off" /></label>
+              <p className="-mt-2 text-xs text-muted-foreground sm:col-span-6">Printed on your estimates and invoices. You can add or change these later under Shops.</p>
               <p className="text-xs text-muted-foreground sm:col-span-6">Also set up for you: the staff roles, approval rules, your state's repair rules where we have them, and a starter job catalog. You can change all of it later.</p>
             </form>
           ) : null}
