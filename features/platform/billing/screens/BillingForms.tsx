@@ -14,7 +14,7 @@ type Waiting = { approvalRequired?: boolean; approvalRequestId?: string };
 function NeedsApproval({ result }: { result: Waiting | null }) {
   return result?.approvalRequired ? (
     <p role="status" className="text-sm">
-      This needs a second person to approve it. <Link className="underline" href="/dashboard/platform/approvals">Open approvals</Link>, then send it again.
+      This needs a second person to approve it. <Link className="underline" href="/dashboard/platform/approvals">Open approvals</Link> to see it. Once it is approved, send this again with the same amount and reason and it goes through.
     </p>
   ) : null;
 }

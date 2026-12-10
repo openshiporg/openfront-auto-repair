@@ -1,7 +1,7 @@
 import { auditCreate, lockRow, transition } from './cas'
 import { actorUserId, type Actor } from './actor'
 import { DomainError, Codes } from './errors'
-import { consumeApproval, requestApproval } from './approval'
+import { approvalFor } from './approval'
 import { Decimal, dec } from './decimal'
 import { nextShopReference } from './sequence'
 import { allocateMinor, sumMinor } from './money'
@@ -22,12 +22,8 @@ const reasonOf = (value: unknown, what: string) => {
 export type Approvable = { action: string; targetList: string; targetId: string; payload: unknown; permission: Permission; summary: string; approvalRequestId?: string | null }
 /** Either use the approval the caller brought, or open a request and tell the caller to wait for it. */
 export async function needApproval(uow: UnitOfWork, actor: Actor, a: Approvable) {
-  if (a.approvalRequestId) {
-    await consumeApproval(uow, { requestId: a.approvalRequestId, action: a.action, targetList: a.targetList, targetId: a.targetId, payload: a.payload })
-    return { approved: true as const, approvalRequestId: a.approvalRequestId }
-  }
-  const request = await requestApproval(uow, actor, { action: a.action, targetList: a.targetList, targetId: a.targetId, payload: a.payload, requiredPermission: a.permission, summary: a.summary })
-  return { approved: false as const, approvalRequestId: request.id }
+  const { approved, approvalRequestId } = await approvalFor(uow, actor, { action: a.action, targetList: a.targetList, targetId: a.targetId, payload: a.payload, requiredPermission: a.permission, summary: a.summary, approvalRequestId: a.approvalRequestId })
+  return { approved, approvalRequestId }
 }
 /** Minor units as dollars and cents, by string arithmetic. */
 const cents = (minor: bigint) => { const t = (minor < 0n ? -minor : minor).toString().padStart(3, '0'); return `${t.slice(0, -2)}.${t.slice(-2)}` }

@@ -2,7 +2,7 @@ import { actorUserId, can, type Actor } from './actor'
 import { auditCreate, lockRow, transition } from './cas'
 import { Codes, DomainError } from './errors'
 import { registerApplier } from './approvalAppliers'
-import { consumeApproval, requestApproval } from './approval'
+import { requestApproval, approvalFor } from './approval'
 import { flagJob, openPeriodFor, payMinor, periodWindow, shopDay, shopPolicy } from './flagging'
 import { textOf } from './partsInput'
 import type { Tx } from './db'
@@ -312,13 +312,9 @@ export async function closePayPeriod(uow: UnitOfWork, actor: Actor, input: { pay
   const open = await tx.shiftClock.count({ where: { shopId: period.shopId, status: { not: 'clocked_out' } } })
   if (open) throw new DomainError(Codes.GUARD_FAILED, `${open} technician${open === 1 ? ' is' : 's are'} still clocked in. Clock them out before closing the period.`)
   const payload = { payPeriodId: period.id, startsOn: dateText(new Date(period.startsOn)), endsOn: dateText(new Date(period.endsOn)) }
-  let approverId: string | null = null
-  if (input.approvalRequestId) {
-    approverId = (await consumeApproval(uow, { requestId: input.approvalRequestId, action: 'pay_period.close', targetList: 'PayPeriod', targetId: period.id, payload })).approverId
-  } else {
-    const request = await requestApproval(uow, actor, { action: 'pay_period.close', targetList: 'PayPeriod', targetId: period.id, payload, requiredPermission: 'canClosePayPeriod', summary: `Close the pay period ${payload.startsOn} to ${payload.endsOn}` })
-    return { approvalRequired: true, approvalRequestId: request.id }
-  }
+  const gate = await approvalFor(uow, actor, { action: 'pay_period.close', targetList: 'PayPeriod', targetId: period.id, payload, requiredPermission: 'canClosePayPeriod', summary: `Close the pay period ${payload.startsOn} to ${payload.endsOn}`, approvalRequestId: input.approvalRequestId })
+  if (!gate.approved) return { approvalRequired: true, approvalRequestId: gate.approvalRequestId }
+  const approverId = gate.approverId
   await transition(uow, { model: 'PayPeriod', id: period.id, from: ['open'], to: 'closed', actor, eventType: 'pay_period.closed', approverId, data: { closedAt: now, closedById: actorUserId(actor), approvedById: approverId } })
   const next = await openPeriodFor(tx, period.shopId, new Date(new Date(period.endsOn).getTime() + 86_400_000))
   return { id: period.id, status: 'closed', nextPeriodId: next.id }

@@ -1,7 +1,7 @@
 import { actorUserId, type Actor } from './actor'
 import { auditCreate, lockRow, transition } from './cas'
 import { Codes, DomainError } from './errors'
-import { consumeApproval, requestApproval } from './approval'
+import { approvalFor } from './approval'
 import { reverseJobFlags, shopDay, shopPolicy } from './flagging'
 import { centsOf, textOf } from './partsInput'
 import { nextShopReference } from './sequence'
@@ -79,14 +79,11 @@ export async function requestGoodwill(uow: UnitOfWork, actor: Actor, input: { co
   if ((CLOSED_CASE as readonly string[]).includes(row.status)) throw new DomainError(Codes.GUARD_FAILED, 'This comeback is closed.')
   if (row.noCharge) throw new DomainError(Codes.GUARD_FAILED, 'This repair is already free for the customer.')
   const payload = { comebackId: row.id, reason }
-  if (input.approvalRequestId) {
-    const { approverId } = await consumeApproval(uow, { requestId: input.approvalRequestId, action: 'goodwill.approve', targetList: 'ComebackCase', targetId: row.id, payload })
-    await tx.comebackCase.update({ where: { id: row.id }, data: { noCharge: true, goodwillApprovalId: input.approvalRequestId, version: { increment: 1 } } })
-    auditCreate(uow, actor, 'ComebackCase', row.id, 'comeback.goodwill_applied', { reference: row.reference }, { reason })
-    return { id: row.id, noCharge: true, approverId }
-  }
-  const request = await requestApproval(uow, actor, { action: 'goodwill.approve', targetList: 'ComebackCase', targetId: row.id, payload, requiredPermission: 'canApproveGoodwill', summary: `Make comeback ${row.reference} free for the customer: ${reason}` })
-  return { approvalRequired: true, approvalRequestId: request.id }
+  const gate = await approvalFor(uow, actor, { action: 'goodwill.approve', targetList: 'ComebackCase', targetId: row.id, payload, requiredPermission: 'canApproveGoodwill', summary: `Make comeback ${row.reference} free for the customer: ${reason}`, approvalRequestId: input.approvalRequestId })
+  if (!gate.approved) return { approvalRequired: true, approvalRequestId: gate.approvalRequestId }
+  await tx.comebackCase.update({ where: { id: row.id }, data: { noCharge: true, goodwillApprovalId: gate.approvalRequestId, version: { increment: 1 } } })
+  auditCreate(uow, actor, 'ComebackCase', row.id, 'comeback.goodwill_applied', { reference: row.reference }, { reason })
+  return { id: row.id, noCharge: true, approverId: gate.approverId }
 }
 
 /** Is this job one the customer would be billed for? Any live invoice line from it means yes. */

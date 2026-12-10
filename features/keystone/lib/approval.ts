@@ -50,6 +50,37 @@ export async function requestApproval(uow: UnitOfWork, actor: Actor, input: Requ
   return created
 }
 
+/**
+ * The one way an action that needs a second person gets its approval.
+ * 1. The caller brought an approval id: use it.
+ * 2. The same person already asked for exactly this (same action, record and details) and it was
+ *    approved and not used yet: use it. So "ask, get it approved, send it again" works from any screen,
+ *    with no id to carry around.
+ * 3. The same request is still waiting: point at it instead of opening a second one.
+ * 4. Otherwise open a new request.
+ */
+export async function approvalFor(uow: UnitOfWork, actor: Actor, input: RequestApprovalInput & { approvalRequestId?: string | null }) {
+  const match = { action: input.action, targetList: input.targetList, targetId: input.targetId, payload: input.payload }
+  if (input.approvalRequestId) {
+    const { approverId } = await consumeApproval(uow, { requestId: input.approvalRequestId, ...match })
+    return { approved: true as const, approvalRequestId: input.approvalRequestId, approverId }
+  }
+  // Only the asker's own earlier request counts. An actor with no id of its own never reuses one.
+  const mine = actor.kind === 'user' ? { requestedById: actor.userId } : actor.kind === 'agent' ? { requestedByAgentId: actor.agentId } : null
+  const same = !mine ? [] : await uow.tx.approvalRequest.findMany({
+    where: { ...mine, action: input.action, targetList: input.targetList, targetId: input.targetId, payloadHash: payloadHash(input.payload), status: { in: ['approved', 'pending'] }, consumedAt: null, expiresAt: { gt: uow.now } },
+    orderBy: { createdAt: 'desc' }, select: { id: true, status: true },
+  })
+  const approved = same.find((r: { status: string }) => r.status === 'approved')
+  if (approved) {
+    const { approverId } = await consumeApproval(uow, { requestId: approved.id, ...match })
+    return { approved: true as const, approvalRequestId: approved.id as string, approverId }
+  }
+  if (same[0]) return { approved: false as const, approvalRequestId: same[0].id as string, approverId: null }
+  const request = await requestApproval(uow, actor, input)
+  return { approved: false as const, approvalRequestId: request.id as string, approverId: null }
+}
+
 /** The shop a request belongs to, from its target row. Targets that are not a shop's (organisation settings, a fleet account) have none. */
 async function targetShopId(uow: UnitOfWork, targetList: string, targetId: string): Promise<string | null> {
   if (targetList === 'OrganizationSettings') return null
