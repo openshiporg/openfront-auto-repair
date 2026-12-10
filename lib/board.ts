@@ -29,6 +29,9 @@ export const BOARD_LABELS: Record<string, string> = {
   on_hold: 'On hold',
   ready: 'Ready to invoice',
   invoiced: 'Invoiced',
+  draft: 'Draft',
+  closed: 'Closed',
+  void: 'Void',
 }
 
 export function boardStage(input: BoardInput): BoardStage {
