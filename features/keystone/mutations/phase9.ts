@@ -98,7 +98,10 @@ export async function exportAccountingBatch(_root: unknown, args: { batchId: str
   requireHuman(actor, 'export the accounting batch')
   return run(context, actor, 'accounting.export', args.idempotencyKey, { batchId: args.batchId }, async uow => {
     requireShop(context, await shopOf(uow.tx, 'accountingBatch', args.batchId))
-    return exportBatch(uow, actor, { batchId: args.batchId })
+    const { content, ...made } = await exportBatch(uow, actor, { batchId: args.batchId })
+    // The file holds the shop's books. It goes back only to someone exportFile would also give it to.
+    const mayReadFile = actor.kind === 'user' && (['canReadFinancials', ...ADMIN] as const).some(p => actor.permissions.has(p))
+    return mayReadFile ? { ...made, content } : made
   })
 }
 
