@@ -176,7 +176,7 @@ export async function exportBatch(uow: UnitOfWork, actor: Actor, input: { batchI
   if (!batch) throw new DomainError(Codes.NOT_FOUND, 'Not found.')
   if (batch.status === 'exported' && batch.exportJobId) {
     const job = await tx.exportJob.findUnique({ where: { id: batch.exportJobId } })
-    return { exportJobId: job!.id, fileName: job!.fileName, sha256: job!.sha256, rowCount: job!.rowCount, postingStatus: batch.postingStatus, existing: true }
+    return { exportJobId: job!.id, fileName: job!.fileName, content: job!.content, sha256: job!.sha256, rowCount: job!.rowCount, postingStatus: batch.postingStatus, existing: true }
   }
   if (batch.status !== 'staged') throw new DomainError(Codes.INVALID_TRANSITION, `This batch is ${batch.status}.`, { currentStatus: batch.status })
   const shop = await tx.shop.findUnique({ where: { id: batch.shopId! }, select: { code: true } })
@@ -188,7 +188,8 @@ export async function exportBatch(uow: UnitOfWork, actor: Actor, input: { batchI
   })
   auditCreate(uow, actor, 'ExportJob', job.id, 'export.created', { reference, kind: 'accounting_journal', batch: batch.reference, sha256: job.sha256 })
   await transition(uow, { model: 'AccountingBatch', id: batch.id, from: ['staged'], to: 'exported', actor, eventType: 'accounting.batch_exported', data: { exportJobId: job.id } })
-  return { exportJobId: job.id, fileName: job.fileName, sha256: job.sha256, rowCount: job.rowCount, postingStatus: 'NOT_POSTED', existing: false }
+  // The file itself goes back with the answer: the screen saves it for the bookkeeper (it used to get no file at all).
+  return { exportJobId: job.id, fileName: job.fileName, content: job.content, sha256: job.sha256, rowCount: job.rowCount, postingStatus: 'NOT_POSTED', existing: false }
 }
 
 /** Record what the books said. Only an accepted answer, recorded by a person, makes a batch POSTED. */

@@ -142,6 +142,10 @@ describe.skipIf(!hasTestDatabase)('Phase 9 reporting, accounting, imports, integ
   it('exports a file, stays NOT_POSTED, and becomes POSTED only when a person records the books accepting it', async () => {
     const exp = await p9.exportAccountingBatch(null, { batchId, idempotencyKey: key('ex') }, books) as any
     expect(exp.postingStatus).toBe('NOT_POSTED')
+    // The export answer carries the file, so the screen can save it; asking again gives the same file.
+    expect(exp.content.split('\r\n')[0]).toBe('Date,Journal,Account,Account name,Description,Debit,Credit')
+    const again = await p9.exportAccountingBatch(null, { batchId, idempotencyKey: key('ex2') }, books) as any
+    expect(again.content).toBe(exp.content)
     const file = await p9.exportFile(null, { exportJobId: exp.exportJobId }, books) as any
     expect(file.content.split('\r\n')[0]).toBe('Date,Journal,Account,Account name,Description,Debit,Credit')
     await expect(p9.recordAccountingResponse(null, { input: { batchId, outcome: 'accepted' }, idempotencyKey: key('rp') }, books)).rejects.toMatchObject({ code: 'INVALID_INPUT' })
