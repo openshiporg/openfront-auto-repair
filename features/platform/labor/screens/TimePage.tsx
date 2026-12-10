@@ -25,12 +25,15 @@ export default async function TimePage({ searchParams }: { searchParams?: Promis
   const d = await q<{ open: Shift[]; recent: Shift[]; clocks: JobClock[]; corrections: Correction[]; running: RunningJob[] }>(`{
     open: shiftClocks(where: { shop: { id: { equals: "${shop.id}" } }, status: { not: { equals: "clocked_out" } } }, orderBy: { clockInAt: asc }) { id clockInAt clockOutAt status breaks technician { id displayName user { id } } }
     recent: shiftClocks(where: { shop: { id: { equals: "${shop.id}" } }, status: { equals: "clocked_out" }, clockInAt: { gte: "${sinceIso}" } }, orderBy: { clockInAt: desc }, take: 40) { id clockInAt clockOutAt status breaks technician { id displayName user { id } } }
-    clocks: jobClocks(where: { shop: { id: { equals: "${shop.id}" } }, OR: [{ status: { equals: "running" } }, { status: { equals: "waiting" } }] }, orderBy: { startedAt: asc }) { id startedAt stoppedAt status workedCentiHours technician { id displayName user { id } } job { number title repairOrder { roNumber } } }
-    corrections: clockCorrections(where: { shop: { id: { equals: "${shop.id}" } }, status: { equals: "requested" } }, orderBy: { createdAt: desc }) { id targetId before after reason status createdAt technician { displayName } requestedBy { name } }
+    clocks: jobClocks(where: { shop: { id: { equals: "${shop.id}" } }, status: { equals: "running" } }, orderBy: { startedAt: asc }) { id startedAt stoppedAt status workedCentiHours technician { id displayName user { id } } job { number title repairOrder { roNumber } } }
+    corrections: clockCorrections(where: { shop: { id: { equals: "${shop.id}" } }, status: { equals: "pending" } }, orderBy: { createdAt: desc }) { id targetId before after reason status createdAt technician { displayName } requestedBy { name } }
     running: jobs(where: { status: { equals: "in_progress" }, repairOrder: { shop: { id: { equals: "${shop.id}" } } } }, orderBy: { number: asc }, take: 40) { id number title repairOrder { roNumber vehicle { year make model } } }
   }`);
   const mine = d.open.find(s => s.technician?.user?.id === me);
   const myClocks = d.clocks.filter(c => c.technician?.user?.id === me);
+  // A job is waiting while it has a waiting interval that has not ended; the clock itself stays "running".
+  const waits = myClocks.length ? (await q<{ waitingIntervals: { jobClock: { id: string } | null }[] }>(`query($ids: [ID!]) { waitingIntervals(where: { jobClock: { id: { in: $ids } }, endedAt: { equals: null } }) { jobClock { id } } }`, { ids: myClocks.map(c => c.id) })).waitingIntervals : [];
+  const waiting = new Set(waits.map(w => w.jobClock?.id));
   const onBreak = mine?.status === 'on_break';
   const takenJobs = new Set(myClocks.map(c => c.job?.number));
   return (
@@ -65,8 +68,8 @@ export default async function TimePage({ searchParams }: { searchParams?: Promis
               <div key={c.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                 <span className="min-w-0 break-words">{c.job?.repairOrder?.roNumber} job {c.job?.number}, {c.job?.title} <Meta>since {when(c.startedAt, tz, 'time')}</Meta></span>
                 <span className="flex flex-wrap items-center gap-2">
-                  <Status value={c.status === 'waiting' ? 'waiting' : 'running'} />
-                  {c.status === 'waiting' ? <Act op="logJobWaiting" vars={{ jobClockId: c.id, resume: true }}>Back to work</Act> : <Act op="logJobWaiting" vars={{ jobClockId: c.id, reason: 'parts' }}>Waiting on parts</Act>}
+                  <Status value={waiting.has(c.id) ? 'waiting' : 'running'} />
+                  {waiting.has(c.id) ? <Act op="logJobWaiting" vars={{ jobClockId: c.id, resume: true }}>Back to work</Act> : <Act op="logJobWaiting" vars={{ jobClockId: c.id, reason: 'parts' }}>Waiting on parts</Act>}
                   <Act primaryStyle op="stopTechJobClock" vars={{ jobClockId: c.id }}>Stop</Act>
                 </span>
               </div>
