@@ -21,7 +21,7 @@ export default async function PartsBoardPage() {
     jobs(where: { currentAuthorization: { id: { not: null } }, status: { in: ["authorized", "in_progress", "needs_reauthorization"] }, repairOrder: { status: { in: ["checked_in", "in_service", "on_hold"] } } }, orderBy: { updatedAt: desc }, take: 60) {
       id number title repairOrder { id roNumber shop { id } } lines { id kind partNumber description quantityMilli isNewTire } currentAuthorization { id } }
     jobTires(take: 400) { id position tin job { id } }
-    partQuotes(where: { status: { in: ["offered", "selected"] } }, orderBy: { createdAt: desc }, take: 300) { id job { id } partNumber status unitCostMinor coreChargeMinor availability source version supplier { id name } }
+    partQuotes(where: { status: { in: ["requested", "received", "selected"] } }, orderBy: { createdAt: desc }, take: 300) { id job { id } partNumber status unitCostMinor coreChargeMinor availability source version supplier { id name } }
     supplierOrderLines(where: { job: { id: { not: null } } }, take: 300) { id job { id } partNumber quantityMilli receivedQuantityMilli order { reference status } }
     suppliers(where: { active: { equals: true } }, orderBy: { name: asc }) { id name adapter }
     shopItems(where: { active: { equals: true } }, take: 300) { id partNumber sku stock { onHandMilli committedMilli } } }`);
@@ -59,7 +59,7 @@ export default async function PartsBoardPage() {
                     <Row key={x.id}>
                       <div className="min-w-0"><span className="text-sm">{x.supplier?.name}</span> <Meta>{label(x.availability)} · {label(x.source)}{(minorOrNull(x.coreChargeMinor) ?? 0n) > 0n ? ` · core ${money(x.coreChargeMinor)}` : ''}</Meta></div>
                       <div className="flex flex-wrap items-center gap-2"><span className="font-mono text-sm">{money(x.unitCostMinor)}</span><Status value={x.status} />
-                        {x.status === 'offered' ? <Act op="selectSupplierQuote" vars={{ quoteId: x.id, expectedVersion: x.version }}>Pick</Act> : null}
+                        {x.status === 'received' || x.status === 'requested' ? <Act op="selectSupplierQuote" vars={{ quoteId: x.id, expectedVersion: x.version }}>Pick</Act> : null}
                         {x.status === 'selected' && x.supplier ? <OrderQuoteButton shopId={shopId} supplierId={x.supplier.id} quoteId={x.id} jobId={job.id} quantityMilli={line.quantityMilli} /> : null}
                       </div>
                     </Row>
