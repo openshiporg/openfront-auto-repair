@@ -172,7 +172,7 @@ export async function autoEligible(tx: Tx, shopId: string, steps: { tool: string
 
 export function requireConfirmer(actor: Actor): asserts actor is UserActor {
   if (actor.kind !== 'user' || isMachine(actor)) throw new DomainError(Codes.AGENT_FORBIDDEN_ACTION, 'Only a person can confirm what an assistant proposed.')
-  if (!can(actor, 'canConfirmProposals')) throw new DomainError(Codes.NOT_AUTHORIZED, 'This needs the canConfirmProposals permission.')
+  if (!can(actor, 'canConfirmProposals')) throw new DomainError(Codes.NOT_AUTHORIZED, 'Your role is not allowed to do this. Ask the shop owner or a manager.')
 }
 
 async function loadProposal(tx: Tx, id: unknown, shopIds: string[] | 'all') {

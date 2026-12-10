@@ -43,7 +43,8 @@ export function requirePermission(actor: Actor, ...anyOf: Permission[]) {
   if (actor.kind === 'system') return
   if (actor.kind === 'agent') throw new DomainError(Codes.NOT_AUTHORIZED, 'Agents act only through their tool grants.')
   if (!anyOf.some(permission => actor.permissions.has(permission))) {
-    throw new DomainError(Codes.NOT_AUTHORIZED, `This needs the ${anyOf.join(' or ')} permission.`)
+    // Staff read this on the screen: plain words, with the permission names kept in the details for whoever sets up roles.
+    throw new DomainError(Codes.NOT_AUTHORIZED, 'Your role is not allowed to do this. Ask the shop owner or a manager.', { needsAnyOf: anyOf })
   }
 }
 

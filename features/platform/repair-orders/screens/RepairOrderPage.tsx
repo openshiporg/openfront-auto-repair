@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { BOARD_LABELS, promisedRisk } from '@/lib/board';
 import { q, orgTimeZone } from '../../lib/server';
+import { heldPermissions } from '../../lib/guard';
 import { money, when, label, hours, milli } from '../../lib/format';
 import { Page, Row, Empty, Meta, Section, Status, Stat } from '../../components/ui';
 import { ActionButton } from '../../components/ActionButton';
@@ -14,7 +15,10 @@ const EDITABLE = ['draft', 'priced', 'offered', 'authorized', 'in_progress', 'ne
 /** A comeback redo the shop covers: every payer is the shop's warranty, so the customer owes nothing for it (review r3 minor). */
 const shopCovered = (job: JobDetail) => job.payerSplits.length > 0 && job.payerSplits.every(p => p.payerKind === 'shop_warranty');
 
-function JobBlock({ job, ro }: { job: JobDetail; ro: RoDetail }) {
+/** What the signed-in role may do on a repair order. Each flag is the server's own rule for that command, so nobody is offered a button the server refuses. */
+type May = { write: boolean; price: boolean; work: boolean; inspect: boolean; estimate: boolean; authorize: boolean; closeTask: boolean };
+
+function JobBlock({ job, ro, may }: { job: JobDetail; ro: RoDetail; may: May }) {
   const problems = job.priceSnapshot?.problems ?? [];
   const candidates = job.priceSnapshot?.candidates ?? [];
   const current = job.authorizations.find(a => a.status === 'recorded');
@@ -52,7 +56,7 @@ function JobBlock({ job, ro }: { job: JobDetail; ro: RoDetail }) {
         </div>
       ) : null}
       {shopCovered(job) ? <p role="note" className="rounded-md border border-emerald-500/40 bg-emerald-500/5 p-3 text-sm">{job.noChargeReason || 'Covered by the shop\'s warranty'}. The customer is not charged; the prices below are what the shop absorbs.</p> : null}
-      {candidates.length ? <VariantChooser jobId={job.id} version={job.version} candidates={candidates} /> : null}
+      {candidates.length && may.price ? <VariantChooser jobId={job.id} version={job.version} candidates={candidates} /> : null}
 
       {job.lines.length ? (
         <div className="overflow-x-auto">
@@ -71,7 +75,7 @@ function JobBlock({ job, ro }: { job: JobDetail; ro: RoDetail }) {
                   <td className="py-2 pr-3 text-right font-mono max-sm:hidden">{l.kind === 'labor' ? '' : money(l.unitPriceMinor)}</td>
                   <td className="py-2 pr-3 text-right font-mono">{money(l.extendedMinor)}</td>
                   <td className="py-2 pr-3 text-right font-mono max-sm:hidden">{l.taxable ? money(l.taxMinor) : 'none'}</td>
-                  <td className="py-2 text-right">{!l.auto && EDITABLE.includes(job.status) ? <ActionButton op="editRepairJobLines" vars={{ jobId: job.id, expectedVersion: job.version, removeLineId: l.id }} confirm="Remove this line?" className="h-7 bg-transparent px-2 text-xs shadow-none">Remove</ActionButton> : null}</td>
+                  <td className="py-2 text-right">{may.price && !l.auto && EDITABLE.includes(job.status) ? <ActionButton op="editRepairJobLines" vars={{ jobId: job.id, expectedVersion: job.version, removeLineId: l.id }} confirm="Remove this line?" className="h-7 bg-transparent px-2 text-xs shadow-none">Remove</ActionButton> : null}</td>
                 </tr>
               ))}
             </tbody>
@@ -85,10 +89,10 @@ function JobBlock({ job, ro }: { job: JobDetail; ro: RoDetail }) {
       </div>
 
       <div className="flex flex-wrap items-start gap-2">
-        {EDITABLE.includes(job.status) ? <AddLineForm jobId={job.id} version={job.version} /> : null}
-        {job.status === 'authorized' ? <ActionButton op="transitionRepairJob" vars={{ jobId: job.id, to: 'in_progress', expectedVersion: job.version }}>Start work</ActionButton> : null}
-        {job.status === 'in_progress' ? <ActionButton op="transitionRepairJob" vars={{ jobId: job.id, to: 'completed', expectedVersion: job.version, cause: job.title, correction: 'Completed as authorized' }} confirm="Mark this job complete?">Complete</ActionButton> : null}
-        {['draft', 'priced', 'offered'].includes(job.status) ? <ActionButton op="transitionRepairJob" vars={{ jobId: job.id, to: 'voided', expectedVersion: job.version }} ask="Why remove this job?">Void</ActionButton> : null}
+        {may.price && EDITABLE.includes(job.status) ? <AddLineForm jobId={job.id} version={job.version} /> : null}
+        {may.work && job.status === 'authorized' ? <ActionButton op="transitionRepairJob" vars={{ jobId: job.id, to: 'in_progress', expectedVersion: job.version }}>Start work</ActionButton> : null}
+        {may.work && job.status === 'in_progress' ? <ActionButton op="transitionRepairJob" vars={{ jobId: job.id, to: 'completed', expectedVersion: job.version, cause: job.title, correction: 'Completed as authorized' }} confirm="Mark this job complete?">Complete</ActionButton> : null}
+        {may.work && ['draft', 'priced', 'offered'].includes(job.status) ? <ActionButton op="transitionRepairJob" vars={{ jobId: job.id, to: 'voided', expectedVersion: job.version }} ask="Why remove this job?">Void</ActionButton> : null}
       </div>
       {job.authorizations.length || job.decisions.length ? (
         <details className="text-sm">
@@ -106,8 +110,10 @@ function JobBlock({ job, ro }: { job: JobDetail; ro: RoDetail }) {
 /** The repair order workspace: concerns, jobs and lines, the inspection, estimate versions and the authorization log. */
 export default async function RepairOrderPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [ro, tz] = await Promise.all([repairOrder(id), orgTimeZone()]);
+  const [ro, tz, held] = await Promise.all([repairOrder(id), orgTimeZone(), heldPermissions(['canWriteRepairOrders', 'canPriceJobs', 'canClockSelf', 'canPerformInspections', 'canSendEstimates', 'canRecordAuthorizations', 'canManageSchedule', 'canFinalizeInvoices', 'canTakePayments', 'canIssueRefunds', 'canApproveCreditMemo'])]);
   if (!ro) notFound();
+  const has = (...names: string[]) => names.some(n => held.has(n));
+  const may: May = { write: has('canWriteRepairOrders'), price: has('canPriceJobs'), work: has('canWriteRepairOrders', 'canClockSelf'), inspect: has('canPerformInspections'), estimate: has('canSendEstimates'), authorize: has('canRecordAuthorizations'), closeTask: has('canWriteRepairOrders', 'canManageSchedule') };
   const zone = ro.shop?.timeZone ?? tz;
   const extra = await q<{ cannedJobs: { id: string; code: string; name: string }[]; templates: { id: string; name: string }[]; contacts: { id: string; kind: string; label: string }[] }>(`query($shop: ID!, $customer: ID!) {
     cannedJobs(where: { active: { equals: true }, OR: [{ shop: null }, { shop: { id: { equals: $shop } } }] }, orderBy: { code: asc }) { id code name }
@@ -144,7 +150,7 @@ export default async function RepairOrderPage({ params }: { params: Promise<{ id
         <Meta>{ro.shop?.name} · advisor {ro.serviceAdvisor?.name ?? 'none'} · odometer in {ro.odometerIn ? `${ro.odometerIn.value.toLocaleString('en-US')} ${ro.odometerIn.unit}` : 'not recorded'} · work order signed by {ro.checkIn?.signerName ?? 'nobody'}{ro.designee?.name ? ` · designee ${ro.designee.name}` : ''} · replaced parts: {label(ro.replacedPartsElection)}</Meta>
         {ro.jurisdictionPolicyVersion?.pack ? <span className="font-mono text-xs text-muted-foreground">{ro.jurisdictionPolicyVersion.pack.name} rules, version {ro.jurisdictionPolicyVersion.versionNumber}{ro.jurisdictionPolicyVersion.pack.verified ? "" : " (draft, not checked)"}</span> : null}
         {ro.status === 'on_hold' ? <span className="font-mono text-xs text-amber-600">ON HOLD: {label(ro.holdReason).toUpperCase()}</span> : null}
-        {open ? <HoldForm repairOrderId={ro.id} version={ro.version} onHold={ro.status === 'on_hold'} /> : null}
+        {open && may.write ? <HoldForm repairOrderId={ro.id} version={ro.version} onHold={ro.status === 'on_hold'} /> : null}
       </div>
 
       {openTasks.length ? (
@@ -155,7 +161,7 @@ export default async function RepairOrderPage({ params }: { params: Promise<{ id
                 <div className="flex flex-wrap items-center gap-2"><span className="font-medium">{t.title}</span>{t.source === 'agent' ? <span className="font-mono text-xs text-amber-600">FROM THE ASSISTANT</span> : null}</div>
                 <Meta>{label(t.kind)} · {when(t.createdAt, zone)}{t.detail ? ` · ${t.detail}` : ''}</Meta>
               </div>
-              <CloseTaskButton taskId={t.id} version={t.version} />
+              {may.closeTask ? <CloseTaskButton taskId={t.id} version={t.version} /> : null}
             </Row>
           ))}
           <Meta>A callback is a reminder only. If the customer says yes, record the authorization below with their name and the number you called.</Meta>
@@ -171,8 +177,8 @@ export default async function RepairOrderPage({ params }: { params: Promise<{ id
         ))}
       </Section>
 
-      <Section title={`Jobs (${jobs.length})`} aside={open ? <AddJobForm repairOrderId={ro.id} concerns={ro.concerns} cannedJobs={extra.cannedJobs} /> : null}>
-        {jobs.length ? <div className="space-y-3">{jobs.map(j => <JobBlock key={j.id} job={j} ro={ro} />)}</div> : <Empty>No jobs yet. Add one from the shop&apos;s canned jobs or type the lines.</Empty>}
+      <Section title={`Jobs (${jobs.length})`} aside={open && (may.write || may.price) ? <AddJobForm repairOrderId={ro.id} concerns={ro.concerns} cannedJobs={extra.cannedJobs} /> : null}>
+        {jobs.length ? <div className="space-y-3">{jobs.map(j => <JobBlock key={j.id} job={j} ro={ro} may={may} />)}</div> : <Empty>No jobs yet. Add one from the shop&apos;s canned jobs or type the lines.</Empty>}
         {ro.jobs.length !== jobs.length ? <Meta>{ro.jobs.length - jobs.length} voided job{ro.jobs.length - jobs.length === 1 ? '' : 's'} hidden.</Meta> : null}
       </Section>
 
@@ -182,13 +188,13 @@ export default async function RepairOrderPage({ params }: { params: Promise<{ id
             <div className="min-w-0 space-y-1"><div className="font-medium">{inspection.templateVersion?.template?.name} v{inspection.templateVersion?.versionNumber}</div><Meta>{inspection.technician?.name ?? 'unassigned'} · {inspection.resultsCount} items{inspection.completedAt ? ` · completed ${when(inspection.completedAt, zone)}` : ''}{inspection.sentAt ? ` · sent ${when(inspection.sentAt, zone)}` : ''}</Meta></div>
             <Status value={inspection.status} />
           </Row>
-        ) : open ? (
+        ) : open && may.inspect ? (
           <div className="flex flex-wrap gap-2">{extra.templates.map(t => <ActionButton key={t.id} op="startShopInspection" vars={{ repairOrderId: ro.id, templateId: t.id }}>Start {t.name}</ActionButton>)}</div>
         ) : <Empty>No inspection.</Empty>}
       </Section>
 
       <Section title="Estimate and authorization" aside={sent ? <a className="inline-flex min-h-11 items-center text-xs underline md:min-h-0" href={`/api/estimates/${sent.id}/pdf`}>Estimate PDF</a> : null}>
-        {open && unsent ? (
+        {open && unsent && may.estimate ? (
           <div className="flex flex-wrap items-center gap-3">
             <ActionButton op="sendRepairEstimate" vars={{ repairOrderId: ro.id, expectedVersion: ro.version }} className="bg-primary text-primary-foreground">{sent ? 'Send a new estimate version' : 'Send the estimate'}</ActionButton>
             <Meta>Freezes the priced jobs as version {(ro.estimateVersions[0]?.versionNumber ?? 0) + 1}. A sent version never changes.</Meta>
@@ -199,11 +205,11 @@ export default async function RepairOrderPage({ params }: { params: Promise<{ id
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="font-medium">{sent.reference} waiting on the customer · {money(sent.totalMinor)}</div>
               <div className="flex flex-wrap gap-2">
-                <Link href={`/dashboard/platform/repair-orders/${ro.id}/authorize`} className="inline-flex h-8 max-md:h-11 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground">Customer is here: sign on the tablet</Link>
-                {ro.businessAccount ? null : <AuthorizationLinkButton estimateVersionId={sent.id} contacts={extra.contacts} timeZone={ro.shop?.timeZone ?? undefined} />}
+                {may.authorize ? <Link href={`/dashboard/platform/repair-orders/${ro.id}/authorize`} className="inline-flex h-8 max-md:h-11 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground">Customer is here: sign on the tablet</Link> : null}
+                {ro.businessAccount || !may.estimate ? null : <AuthorizationLinkButton estimateVersionId={sent.id} contacts={extra.contacts} timeZone={ro.shop?.timeZone ?? undefined} />}
               </div>
             </div>
-            {methods.includes('oral_phone') || (ro.businessAccount && methods.includes('fleet_po')) ? <PhoneAuthorizationForm estimateVersionId={sent.id} jobs={offered.map(j => ({ id: j.id, number: j.number, title: j.title, totalMinor: j.totalMinor }))} customerName={ro.customer?.displayName ?? ''} replacedParts={ro.jurisdictionPolicyVersion?.replacedPartsOfferRequired ? ro.jurisdictionPolicyVersion.replacedPartsOfferText : ''} fleet={ro.businessAccount} allowFleetPo={methods.includes('fleet_po')} allowPhone={methods.includes('oral_phone')} /> : null}
+            {may.authorize && (methods.includes('oral_phone') || (ro.businessAccount && methods.includes('fleet_po'))) ? <PhoneAuthorizationForm estimateVersionId={sent.id} jobs={offered.map(j => ({ id: j.id, number: j.number, title: j.title, totalMinor: j.totalMinor }))} customerName={ro.customer?.displayName ?? ''} replacedParts={ro.jurisdictionPolicyVersion?.replacedPartsOfferRequired ? ro.jurisdictionPolicyVersion.replacedPartsOfferText : ''} fleet={ro.businessAccount} allowFleetPo={methods.includes('fleet_po')} allowPhone={methods.includes('oral_phone')} /> : null}
           </div>
         ) : null}
         {sent && changed.length ? <Meta>{changed.length === 1 ? 'One job has' : `${changed.length} jobs have`} changed since {sent.reference} was sent: send a new version for the customer to answer {changed.length === 1 ? 'it' : 'them'}.</Meta> : null}
@@ -220,7 +226,7 @@ export default async function RepairOrderPage({ params }: { params: Promise<{ id
         ) : null}
       </Section>
 
-      <BillingSection ro={ro} zone={zone} odometerHint={ro.odometerIn?.value ?? null} cardReady={/^(sk|rk)_(test|live)_/.test(process.env.STRIPE_SECRET_KEY ?? '')} />
+      <BillingSection ro={ro} zone={zone} may={{ finalize: has('canFinalizeInvoices'), pay: has('canTakePayments'), refund: has('canIssueRefunds'), credit: has('canFinalizeInvoices', 'canApproveCreditMemo'), release: has('canFinalizeInvoices', 'canTakePayments') }} odometerHint={ro.odometerIn?.value ?? null} cardReady={/^(sk|rk)_(test|live)_/.test(process.env.STRIPE_SECRET_KEY ?? '')} />
 
       {open ? (
         <Section title="Leave a callback for staff">

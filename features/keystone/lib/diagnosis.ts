@@ -121,7 +121,7 @@ export type TestInput = { sessionId: string; hypothesisId?: string | null; proce
 export async function recordDiagnosticTest(uow: UnitOfWork, actor: Actor, input: TestInput) {
   const { tx } = uow
   if (actor.kind !== 'user') throw new DomainError(Codes.AGENT_FORBIDDEN_ACTION, 'A person records what the test showed.')
-  if (!can(actor, 'canDiagnose')) throw new DomainError(Codes.NOT_AUTHORIZED, 'This needs the canDiagnose permission.')
+  if (!can(actor, 'canDiagnose')) throw new DomainError(Codes.NOT_AUTHORIZED, 'Your role is not allowed to do this. Ask the shop owner or a manager.')
   if (!['confirms', 'refutes', 'inconclusive'].includes(input.outcome)) throw new DomainError(Codes.INVALID_INPUT, 'Choose confirms, refutes or inconclusive.', { field: 'outcome' })
   const session = await liveSession(tx, input.sessionId)
   let hypothesis: { id: string; sessionId: string | null } | null = null
@@ -163,7 +163,7 @@ export type ReadyInput = { sessionId: string; repairJobId: string; expectedVersi
 export async function markQuoteReady(uow: UnitOfWork, actor: Actor, input: ReadyInput) {
   const { tx } = uow
   if (actor.kind !== 'user' || isMachine(actor)) throw new DomainError(Codes.AGENT_FORBIDDEN_ACTION, 'A person marks a diagnosis ready to quote.')
-  if (!can(actor, 'canDiagnose') && !can(actor, 'canOverrideTrustGate')) throw new DomainError(Codes.NOT_AUTHORIZED, 'This needs the canDiagnose permission.')
+  if (!can(actor, 'canDiagnose') && !can(actor, 'canOverrideTrustGate')) throw new DomainError(Codes.NOT_AUTHORIZED, 'Your role is not allowed to do this. Ask the shop owner or a manager.')
   const session = await liveSession(tx, input.sessionId, ['testing'])
   const job = await tx.job.findUnique({ where: { id: idOf(input.repairJobId, 'the repair job') }, select: { id: true, repairOrderId: true, kind: true } })
   if (!job || job.repairOrderId !== session.repairOrderId) throw new DomainError(Codes.NOT_FOUND, 'That job is not on this repair order.', { field: 'repairJobId' })

@@ -38,7 +38,7 @@ export async function createAgent(uow: UnitOfWork, actor: Actor, input: { name: 
  */
 export async function grantScope(uow: UnitOfWork, actor: Actor, input: { agentId: string; scope: string; limits?: Record<string, unknown> }) {
   humanManager(actor)
-  if (!can(actor, 'canApproveAgentAutonomy')) throw new DomainError(Codes.NOT_AUTHORIZED, 'Granting an assistant more access needs the canApproveAgentAutonomy permission.')
+  if (!can(actor, 'canApproveAgentAutonomy')) throw new DomainError(Codes.NOT_AUTHORIZED, 'Your role is not allowed to give an assistant more access. Ask the shop owner.')
   if (!(AGENT_SCOPES as readonly string[]).includes(input.scope)) throw new DomainError(Codes.INVALID_INPUT, 'Choose a permission to grant.', { field: 'scope' })
   const agent = await uow.tx.agentIdentity.findUnique({ where: { id: String(input.agentId ?? '') }, select: { id: true, status: true } })
   if (!agent) throw new DomainError(Codes.NOT_FOUND, 'Not found.')

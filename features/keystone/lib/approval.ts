@@ -74,7 +74,7 @@ export async function decideApproval(uow: UnitOfWork, actor: Actor, input: { req
   }
   assertCanDecide(actor, request.requestedById, agentOwnerId, input.strictAgentOwner ?? true)
   if (actor.kind !== 'user' || !actor.permissions.has(request.requiredPermission as Permission)) {
-    throw new DomainError(Codes.NOT_AUTHORIZED, `Deciding this needs the ${request.requiredPermission} permission.`)
+    throw new DomainError(Codes.NOT_AUTHORIZED, 'Your role is not allowed to decide this request. Ask the shop owner or a manager.', { needs: request.requiredPermission })
   }
   if (request.expiresAt && new Date(request.expiresAt).getTime() <= uow.now.getTime()) {
     await transition(uow, { model: 'ApprovalRequest', id: input.requestId, from: ['pending'], to: 'expired', actor, eventType: 'approval.expired' })

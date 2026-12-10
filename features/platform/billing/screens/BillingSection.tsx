@@ -3,6 +3,7 @@ import { money, when, label } from '../../lib/format';
 import { Row, Empty, Meta, Section, Status } from '../../components/ui';
 import { CreditMemoForm, FinalizeForm, PayLinkButton, PaymentForm, RefundForm, ReleaseForm } from './BillingForms';
 import { Refresher } from './Refresher';
+import { ActionButton } from '../../components/ActionButton';
 
 type Totals = Record<string, string>;
 type Preview = { problems: string[]; invoices: { payerKind: string; payerName: string; lines: number; totals: Totals }[] };
@@ -22,8 +23,10 @@ const SETTLED = ['succeeded', 'partially_refunded'];
 const WAITING = ['initiated', 'pending', 'unknown'];
 
 /** Invoice, payments, deposits and release for one repair order. Reads through the session, so shop scoping applies. */
-export async function BillingSection({ ro, zone, odometerHint, cardReady }: {
+export async function BillingSection({ ro, zone, odometerHint, cardReady, may }: {
   ro: { id: string; status: string; version: number; customer: { displayName: string } | null; businessAccount?: { poRequired: boolean } | null }; zone: string; odometerHint: number | null; cardReady: boolean;
+  /** What the signed-in role may do with money on this order (the server's own rule for each command). */
+  may: { finalize: boolean; pay: boolean; refund: boolean; credit: boolean; release: boolean };
 }) {
   const invoiced = ['invoiced', 'closed'].includes(ro.status);
   const ready = ['in_service', 'ready_to_invoice'].includes(ro.status);
@@ -50,6 +53,8 @@ export async function BillingSection({ ro, zone, odometerHint, cardReady }: {
   const unspent = deposits.reduce((s, p) => s + BigInt(p.amountMinor) - BigInt(p.refundedMinor) - BigInt(p.allocatedMinor), 0n);
 
   if (!invoiced && !ready && !payments.length) return null;
+  // Nothing to read and nothing this role may do (a technician on an order still being worked): no empty heading.
+  if (!invoiced && !payments.length && !may.pay && !preview) return null;
   return (
     <Section title="Invoice and payments">
       {stillWaiting ? <Refresher /> : null}
@@ -66,7 +71,7 @@ export async function BillingSection({ ro, zone, odometerHint, cardReady }: {
                   <span className="font-mono text-sm">{money(i.totals.totalMinor)}</span>
                 </Row>
               ))}
-              <FinalizeForm repairOrderId={ro.id} version={ro.version} odometerHint={odometerHint} poRequired={!!ro.businessAccount?.poRequired} />
+              {may.finalize ? <FinalizeForm repairOrderId={ro.id} version={ro.version} odometerHint={odometerHint} poRequired={!!ro.businessAccount?.poRequired} /> : null}
             </>
           )}
         </div>
@@ -89,24 +94,33 @@ export async function BillingSection({ ro, zone, odometerHint, cardReady }: {
             <span>PAID {money(inv.paidMinor)}</span>{BigInt(inv.creditedMinor) > 0n ? <span>CREDITED {money(inv.creditedMinor)}</span> : null}<span className="text-foreground">BALANCE {money(inv.balanceMinor)}</span>
           </div>
           {inv.creditMemos.map(m => <Meta key={m.id}>{m.reference} · {money(m.totalMinor)} off · {m.reason}</Meta>)}
+          {BigInt(inv.balanceMinor) > 0n && payments.some(p => BigInt(p.refundedMinor) > 0n) ? <Meta>Money was refunded on this order, so that amount shows as owed again. If the customer does not owe it, take it off with a credit memo.</Meta> : null}
           <div className="flex flex-wrap items-start gap-2">
-            {BigInt(inv.balanceMinor) > 0n ? <PaymentForm purpose="invoice" invoiceIds={[inv.id]} balanceMinor={inv.balanceMinor} cardReady={cardReady} defaultPayer={ro.customer?.displayName ?? ''} /> : null}
-            {BigInt(inv.balanceMinor) > 0n ? <PayLinkButton invoiceId={inv.id} /> : null}
-            {BigInt(inv.balanceMinor) > 0n ? <CreditMemoForm invoiceId={inv.id} lines={inv.lines.filter(l => l.kind !== 'discount')} /> : null}
+            {may.pay && BigInt(inv.balanceMinor) > 0n ? <PaymentForm purpose="invoice" invoiceIds={[inv.id]} balanceMinor={inv.balanceMinor} cardReady={cardReady} defaultPayer={ro.customer?.displayName ?? ''} /> : null}
+            {may.pay && BigInt(inv.balanceMinor) > 0n ? <PayLinkButton invoiceId={inv.id} /> : null}
+            {may.credit && BigInt(inv.balanceMinor) > 0n ? <CreditMemoForm invoiceId={inv.id} lines={inv.lines.filter(l => l.kind !== 'discount')} /> : null}
           </div>
         </div>
       ))}
 
-      {ro.status === 'invoiced' && owing.length ? (
+      {ro.status === 'invoiced' && owing.length && may.release ? (
         <div className="flex flex-wrap items-start gap-3">
           <ReleaseForm repairOrderId={ro.id} />
-          <Meta>The order closes by itself once everything is paid.</Meta>
+          <Meta>Once it is paid, mark the vehicle picked up to close the order.</Meta>
         </div>
       ) : null}
 
-      {!invoiced ? (
+      {/* Paid in full and the car still here: handing it over closes the order (the server closes it only once the vehicle is released). */}
+      {ro.status === 'invoiced' && data.invoices.length && !owing.length && may.release ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <ActionButton op="releaseShopVehicle" vars={{ repairOrderId: ro.id }} confirm="Hand the vehicle back to the customer and close this repair order?">Vehicle picked up</ActionButton>
+          <Meta>Paid in full. This closes the repair order.</Meta>
+        </div>
+      ) : null}
+
+      {!invoiced && (may.pay || unspent > 0n) ? (
         <div className="flex flex-wrap items-start gap-3">
-          <PaymentForm purpose="deposit" repairOrderId={ro.id} cardReady={cardReady} defaultPayer={ro.customer?.displayName ?? ''} />
+          {may.pay ? <PaymentForm purpose="deposit" repairOrderId={ro.id} cardReady={cardReady} defaultPayer={ro.customer?.displayName ?? ''} /> : null}
           {unspent > 0n ? <Meta>{money(unspent.toString())} held as a deposit; it applies to the invoice when it is finalized.</Meta> : null}
         </div>
       ) : null}
@@ -120,7 +134,7 @@ export async function BillingSection({ ro, zone, odometerHint, cardReady }: {
             </div>
             <div className="flex items-center gap-4"><span className="font-mono">{money(p.amountMinor)}</span><Status value={p.status} /></div>
           </div>
-          {SETTLED.includes(p.status) && BigInt(p.amountMinor) - BigInt(p.refundedMinor) > 0n ? <RefundForm paymentId={p.id} maxMinor={(BigInt(p.amountMinor) - BigInt(p.refundedMinor)).toString()} /> : null}
+          {may.refund && SETTLED.includes(p.status) && BigInt(p.amountMinor) - BigInt(p.refundedMinor) > 0n ? <RefundForm paymentId={p.id} maxMinor={(BigInt(p.amountMinor) - BigInt(p.refundedMinor)).toString()} /> : null}
           {p.refunds.filter(r => r.status !== 'succeeded').map(r => <Meta key={r.id}>Refund {money(r.amountMinor)} · {label(r.status)} · {r.reason}</Meta>)}
         </div>
       )) : invoiced ? <Empty>No payments yet.</Empty> : null}
