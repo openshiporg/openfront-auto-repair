@@ -55,15 +55,19 @@ const AdminMetaContext = createContext<{
 // Context Provider (migrated to React Query)
 export function AdminMetaProvider({
   children,
-  initialData
+  initialData,
+  load = true,
 }: {
   children: ReactNode
   initialData?: AdminMeta
+  /** false: use what the server sent and never fetch (the shop pages, which only need the menu's lists). */
+  load?: boolean
 }) {
   const { data, error, isLoading, refetch } = useAdminMetaQuery(undefined, {
     // IMPORTANT: Use placeholderData instead of initialData for SSR
     // This allows the query to be invalidated and refetched properly
     placeholderData: initialData,
+    enabled: load,
   })
 
   return (
@@ -111,7 +115,7 @@ export function useList(listKeyOrPath: string) {
   // Transform fields into a record for easier access
   const transformedList = list ? {
     ...list,
-    fields: list.fields.reduce((acc: Record<string, FieldMeta>, field: FieldMeta) => {
+    fields: (list.fields ?? []).reduce((acc: Record<string, FieldMeta>, field: FieldMeta) => {
       acc[field.path] = field
       return acc
     }, {})

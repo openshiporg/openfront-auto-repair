@@ -116,6 +116,31 @@ const getCachedAdminMeta = cache(async (): Promise<KeystoneResponse<any>> => {
   }
 })
 
+/**
+ * The lists only (name, path, whether this session may see them), without their fields: all the menu needs.
+ * The full admin meta is about 1 MB for this schema, and it used to be fetched and embedded in every dashboard
+ * page; shop pages now carry this instead, and the record ("Models") pages load the full one in their own layout.
+ */
+const getCachedAdminMetaNav = cache(async (): Promise<KeystoneResponse<any>> => {
+  const response = await keystoneClient(`query KsFetchAdminMetaNav { keystone { adminMeta { lists { key path label singular plural description isHidden } } } }`)
+  if (!response.success) {
+    console.error('Failed to fetch admin meta:', PUBLIC_REQUEST_ERROR)
+    return response
+  }
+  const adminMeta = response.data?.keystone?.adminMeta
+  if (!adminMeta) return { success: false, error: 'Admin meta not found in response' }
+  return { success: true, data: adminMeta }
+})
+
+export async function getAdminMetaNavAction(): Promise<KeystoneResponse<any>> {
+  try {
+    return await getCachedAdminMetaNav()
+  } catch (error) {
+    console.error('Error in getAdminMetaNavAction:', safeErrorSummary(error))
+    return { success: false, error: PUBLIC_REQUEST_ERROR }
+  }
+}
+
 export async function getAdminMetaAction(listKey?: string): Promise<KeystoneResponse<any>> {
   try {
     // Use cached admin meta

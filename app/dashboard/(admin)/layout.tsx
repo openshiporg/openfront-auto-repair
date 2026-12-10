@@ -1,12 +1,13 @@
 export const dynamic = 'force-dynamic';
 
 import { DashboardLayout } from '@/features/dashboard/components/DashboardLayout';
-import { getAdminMetaAction, getAuthenticatedUser } from '@/features/dashboard/actions';
+import { getAuthenticatedUser } from '@/features/dashboard/actions';
+import { getAdminMetaNavAction } from '@/features/dashboard/actions/getAdminMetaAction';
 
 export default async function ListLayout({ children }: { children: React.ReactNode }) {
-  // Fetch adminMeta and user data server-side to avoid loading states
+  // The menu needs only the lists; the record pages load the full admin meta in their own layout ([listKey]/layout.tsx)
   const [adminMetaResponse, userResponse] = await Promise.all([
-    getAdminMetaAction(),
+    getAdminMetaNavAction(),
     getAuthenticatedUser()
   ]);
   
