@@ -4,6 +4,8 @@ import { resolveMcpAccessToken } from './session'
 
 /* Fleet rule: a token whose app is bound to an agent never acts as the person who approved it, and a token with no binding gets no access. */
 
+process.env.SESSION_SECRET ||= 'mcp-session-test-secret-0123456789abcdef'
+
 const TOKEN = 'mcp_at_example-token'
 type Rec = Record<string, unknown>
 function contextWith(opts: { token?: Rec; app?: Rec | null; agent?: Rec | null; grants?: Rec[] }) {

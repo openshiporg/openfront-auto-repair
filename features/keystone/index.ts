@@ -24,11 +24,19 @@ function withConnectionLimit(url: string) {
 const databaseURL = withConnectionLimit(process.env.DATABASE_URL || "file:./keystone.db");
 
 const production = process.env.NODE_ENV === "production";
-// Never sign login cookies with a public fallback in production (security audit R2): refuse to start instead.
-const sessionSecret = process.env.SESSION_SECRET || (production ? "" : "development-only-session-secret-change-me-now");
-if (production && sessionSecret.length < 32) throw new Error("SESSION_SECRET of at least 32 characters is required in production.");
 
-if (!process.env.SESSION_SECRET && process.env.NODE_ENV === "production") throw new Error("SESSION_SECRET is required in production");
+function requiredEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} is required`);
+  return value;
+}
+
+// Never sign login cookies or MCP tokens with a built-in string (security audit R2): refuse to start instead.
+const sessionSecret = requiredEnv("SESSION_SECRET");
+if (sessionSecret.length < 32) {
+  throw new Error("SESSION_SECRET must be at least 32 characters long");
+}
+
 const sessionConfig = {
   maxAge: 60 * 60 * 24 * 360, // How long they stay signed in?
   secret: sessionSecret,

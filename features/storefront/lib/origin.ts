@@ -1,7 +1,10 @@
 import { headers } from 'next/headers'
+import { originFromHeaders } from '@/features/keystone/mcp-oauth/core'
 
-/** The address the visitor used to reach the site (behind the proxy), e.g. https://shop.example. */
+/**
+ * The address the visitor used to reach the site, e.g. https://shop.example: APP_URL when set,
+ * else the Host header. X-Forwarded-* is never read, because any caller can send it.
+ */
 export async function siteOrigin() {
-  const h = await headers()
-  return `${h.get('x-forwarded-proto') ?? 'https'}://${h.get('x-forwarded-host') ?? h.get('host') ?? 'localhost'}`
+  return originFromHeaders(await headers()) ?? 'http://localhost'
 }

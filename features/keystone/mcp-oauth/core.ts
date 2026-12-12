@@ -24,14 +24,11 @@ export const CONSENT_TICKET_TTL_MS = 10 * 60 * 1000
 export const MCP_RESOURCE_PATH = '/api/mcp-transport/http'
 export const MCP_TRANSPORT_PREFIX = '/api/mcp-transport/'
 
-// Local installs only; production refuses to sign or check tokens without a real SESSION_SECRET (security audit R2).
-const DEVELOPMENT_SECRET = 'development-only-session-secret-change-me-now'
-
+/** Signs token digests and consent tickets. The same value Keystone requires for sessions. */
 function secret(): string {
-  const configured = process.env.SESSION_SECRET
-  if (configured && configured.length >= 32) return configured
-  if (process.env.NODE_ENV === 'production') throw new Error('SESSION_SECRET of at least 32 characters is required in production.')
-  return DEVELOPMENT_SECRET
+  const value = process.env.SESSION_SECRET
+  if (!value || value.length < 32) throw new Error('SESSION_SECRET must be at least 32 characters long')
+  return value
 }
 
 export function randomToken(prefix: string, bytes = 32): string {
@@ -97,16 +94,35 @@ export function storedScopes(value: unknown): McpScope[] {
 
 type HeaderSource = { get(name: string): string | null }
 
+/** The deployment's own address, when it sets one: APP_URL (or NEXT_PUBLIC_APP_URL). */
+export function configuredOrigin(): string | null {
+  const value = process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL
+  if (!value) return null
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.origin : null
+  } catch {
+    return null
+  }
+}
+
 /**
- * The public origin this request reached, from forwarded headers like getBaseUrl
- * and VibeGhost. There is deliberately no URL setting.
+ * The public origin of this request: the configured app URL, else the Host header
+ * the hosting edge routed on. X-Forwarded-Host and X-Forwarded-Proto are never
+ * read, because any caller can send them. HTTPS everywhere except loopback hosts.
  */
-export function issuerFromHeaders(headers: HeaderSource): string {
-  const host = headers.get('x-forwarded-host')?.split(',')[0]?.trim() || headers.get('host')?.trim() || 'localhost'
+export function originFromHeaders(headers: HeaderSource): string | null {
+  const configured = configuredOrigin()
+  if (configured) return configured
+  const host = (headers.get('host') || '').trim().toLowerCase()
+  if (!/^(\[[0-9a-f:]+\]|[a-z0-9.-]+)(:\d{1,5})?$/.test(host)) return null
   const hostname = host.replace(/:\d+$/, '')
-  const local = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]'
-  const proto = headers.get('x-forwarded-proto')?.split(',')[0]?.trim() || (local ? 'http' : 'https')
-  return `${proto === 'http' ? 'http' : 'https'}://${host}`
+  const local = hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === '127.0.0.1' || hostname === '[::1]'
+  return `${local ? 'http' : 'https'}://${host}`
+}
+
+export function issuerFromHeaders(headers: HeaderSource): string {
+  return originFromHeaders(headers) || 'http://localhost'
 }
 
 export function resourceFor(issuer: string): string {
