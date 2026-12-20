@@ -6,7 +6,7 @@ import { isDomainError } from '@/features/keystone/lib/errors'
 import { bookAppointment, type AppointmentKind } from '@/features/keystone/lib/scheduling'
 import { runInTransaction } from '@/features/keystone/lib/unitOfWork'
 import { openDays, type OpenDay } from '../lib/availability'
-import { getStorefront, pickService, storefrontDb } from '../lib/data'
+import { getStorefront, pickService, storefrontDb, type Storefront } from '../lib/data'
 import { dateTimeAt } from '../lib/format'
 import { caller, limited } from '../lib/guard'
 
@@ -18,7 +18,13 @@ import { caller, limited } from '../lib/guard'
  */
 
 const CUSTOMER = systemActor('storefront')
-const kindOf = (value: unknown): AppointmentKind => (value === 'drop_off' ? 'drop_off' : 'waiter')
+function bookingChoice(store: Storefront, shopId: string, kind: string, slug: string) {
+  const shop = store.shops.find(s => s.id === shopId)
+  if (!shop || (kind !== 'waiter' && kind !== 'drop_off')) return null
+  const service = pickService(store, slug)
+  if (slug && (!service?.bookable || (service.shopId !== null && service.shopId !== shop.id))) return null
+  return { shop, service, kind: kind as 'waiter' | 'drop_off' }
+}
 
 export type BookingState = {
   ok: boolean
@@ -31,12 +37,12 @@ export type BookingState = {
 
 export async function loadOpenDays(input: { shopId: string; kind: string; serviceSlug: string }): Promise<OpenDay[]> {
   const store = await getStorefront()
-  const shop = store?.shops.find(s => s.id === input.shopId)
-  if (!store || !shop) return []
+  const choice = store && bookingChoice(store, input.shopId, input.kind, input.serviceSlug)
+  if (!choice) return []
+  const { shop, service, kind } = choice
   const { ip } = await caller()
   if (limited('open-times', ip, 60)) return []
-  const service = pickService(store, input.serviceSlug)
-  return openDays({ shopId: shop.id, kind: kindOf(input.kind), centiHours: service?.centiHours ?? 100, days: 6 })
+  return openDays({ shopId: shop.id, kind, centiHours: service?.centiHours ?? 100, days: 6 })
 }
 
 export async function bookRepair(_previous: BookingState, form: FormData): Promise<BookingState> {
@@ -46,13 +52,13 @@ export async function bookRepair(_previous: BookingState, form: FormData): Promi
   const { ip } = await caller()
   if (limited('book', ip, 6)) return { ok: false, message: 'Too many tries. Wait a minute and try again, or call the shop.' }
 
-  const shop = store.shops.find(s => s.id === value('shopId')) ?? store.shop
-  const service = pickService(store, value('service'))
+  const choice = bookingChoice(store, value('shopId'), value('kind'), value('service'))
+  if (!choice) return { ok: false, message: 'This shop or service is unavailable for that visit. Refresh and choose again.' }
+  const { shop, service, kind } = choice
   const name = value('name').slice(0, 120)
   const vehicle = value('vehicle').slice(0, 120)
   const concern = value('concern').slice(0, 2000)
   const startsAt = new Date(value('startsAt'))
-  const kind = kindOf(value('kind'))
 
   // Everything wrong is reported in one go, so the customer fixes the form once.
   const errors: Record<string, string> = {}

@@ -53,3 +53,60 @@ test('offered service remains selected without a warning', async () => {
   assert.doesNotMatch(html, /role="alert"/)
   assert.equal(form.initial.service, 'oil')
 })
+
+// Re-read the current catalog on both paths. Stop at the transaction boundary.
+function bookingActions() {
+  const calls = []
+  const shop = { id: 'main', name: 'Main' }
+  const store = { shop, shops: [shop, { id: 'east', name: 'East' }], services: [
+    { slug: 'oil', name: 'Oil', shopId: 'east', bookable: true, centiHours: 50 },
+    { slug: 'inspection', shopId: null, bookable: false },
+    { slug: 'brakes', name: 'Brakes', shopId: null, bookable: true, centiHours: 120 },
+  ] }
+  const modules = {
+    '@/features/keystone/lib/actor': { systemActor: () => ({}) },
+    '@/features/keystone/lib/customers': { normalizeContact: (_, phone) => phone },
+    '@/features/keystone/lib/errors': {},
+    '@/features/keystone/lib/scheduling': { bookAppointment: (_, actor, request) => {
+      calls.push(request); return { reference: 'fixture' }
+    } },
+    '@/features/keystone/lib/unitOfWork': { runInTransaction: (_, callback) => callback({}) },
+    '../lib/availability': { openDays: async input => [input] },
+    '../lib/data': { ...data, getStorefront: async () => store, storefrontDb: () => ({}) },
+    '../lib/format': { dateTimeAt: date => date.toISOString() },
+    '../lib/guard': { caller: async () => ({}), limited: () => false },
+  }
+  const actions = {}
+  vm.runInNewContext(compile(read('features/storefront/actions/booking.ts')), {
+    exports: actions, require(id) { assert.ok(Object.hasOwn(modules, id)); return modules[id] },
+  })
+  return { ...actions, calls }
+}
+for (const [shopId, kind, service, hours] of [
+  ['removed', 'waiter', 'brakes', null], ['main', 'other', 'brakes', null],
+  ['main', 'drop_off', 'removed', null], ['main', 'waiter', 'inspection', null],
+  ['main', 'waiter', 'oil', null], ['east', 'waiter', 'oil', 50],
+  ['main', 'drop_off', 'brakes', 120], ['east', 'drop_off', '', 100],
+]) {
+  test(`availability and submission agree: ${shopId} / ${kind} / ${service || 'description'}`, async () => {
+    const actions = bookingActions()
+    const times = await actions.loadOpenDays({ shopId, kind, serviceSlug: service })
+    const form = new FormData()
+    const fields = { shopId, kind, service, vehicle: 'Car', concern: 'Rattle', name: 'Sam', phone: '5550100100', startsAt: '2027-04-10T12:00:00Z' }
+    for (const [key, value] of Object.entries(fields)) form.set(key, value)
+    const result = await actions.bookRepair({}, form)
+    if (hours === null) {
+      assert.equal(actions.calls.length, 0)
+      assert.equal(result.ok, false)
+      assert.match(result.message, /unavailable/)
+      assert.equal(times.length, 0)
+    } else {
+      assert.equal(result.ok, true)
+      assert.equal(times[0].centiHours, hours)
+      assert.equal(actions.calls.length, 1)
+      assert.equal(actions.calls[0].estimatedCentiHours, hours)
+      assert.equal(actions.calls[0].shopId, shopId)
+      assert.equal(actions.calls[0].kind, kind)
+    }
+  })
+}
