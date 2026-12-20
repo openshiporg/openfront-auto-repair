@@ -22,9 +22,9 @@ export async function ServicesPage() {
       {s.services.length ? (
         <ul className="sf-rows max-w-[980px]">
           {s.services.map(service => (
-            <li key={service.slug} className="grid gap-x-8 gap-y-1 pb-4 pt-2 lg:py-4 lg:grid-cols-[minmax(0,1fr)_240px_auto] lg:items-baseline">
+            <li key={service.slug} id={`service-${service.slug}`} className="scroll-mt-24 grid gap-x-8 gap-y-1 pb-4 pt-2 lg:py-4 lg:grid-cols-[minmax(0,1fr)_240px_auto] lg:items-baseline">
               <div className="min-w-0">
-                <h2 className="sf-label text-[20px]"><Link href={`/services/${service.slug}`} className="inline-flex min-h-11 items-center no-underline hover:underline">{service.name}</Link></h2>
+                <h2 className="sf-label text-[20px]"><Link href={`/services/${service.slug}?from=services`} className="inline-flex min-h-11 items-center no-underline hover:underline">{service.name}</Link></h2>
                 {service.description ? <p className="mt-1 max-w-[60ch] text-[16px]">{service.description}</p> : null}
                 {service.shopName && s.shops.length > 1 && service.shopId ? <p className="sf-dim mt-1 text-[15px]">At {service.shopName}</p> : null}
               </div>
@@ -41,7 +41,7 @@ export async function ServicesPage() {
   )
 }
 
-export async function ServicePage({ slug }: { slug: string }) {
+export async function ServicePage({ slug, fromCatalog = false }: { slug: string; fromCatalog?: boolean }) {
   const s = await store()
   const service = s.services.find(x => x.slug === slug)
   if (!service) notFound()
@@ -77,6 +77,7 @@ export async function ServicePage({ slug }: { slug: string }) {
       </dl>
       <div className="mt-7 flex flex-wrap gap-3">
         {service.bookable ? <Link href={`/book?service=${service.slug}`} className="sf-btn">Book this service</Link> : null}
+        {fromCatalog && <Link href={`/services#service-${service.slug}`} className="sf-btn-line">Back to services</Link>}
         <Link href="/prices" className="sf-btn-line">All services and prices</Link>
       </div>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(serviceJsonLd(s, service, await siteOrigin())) }} />

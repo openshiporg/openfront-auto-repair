@@ -19,6 +19,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   }
 }
 
-export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
-  return <ServicePage slug={(await params).slug} />
+export default async function Page({ params, searchParams }: {
+  params: Promise<{ slug: string }>
+  searchParams?: Promise<{ from?: string | string[] }>
+}) {
+  return <ServicePage slug={(await params).slug} fromCatalog={(await searchParams)?.from === 'services'} />
 }
