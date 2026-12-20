@@ -21,13 +21,9 @@ export function BookForm({ shops, services, initial, initialDays }: {
   const [service, setService] = React.useState(initial.service)
   const [shopId, setShopId] = React.useState(initial.shopId)
   const [kind, setKind] = React.useState(initial.kind)
-  const [days, setDays] = React.useState(initialDays)
-  const [at, setAt] = React.useState(initialDays.some(d => d.times.some(t => t.iso === initial.at)) ? initial.at : initialDays[0]?.times[0]?.iso ?? '')
-  const [loading, startLoading] = React.useTransition()
   // Typed values are kept in state so a refused submit does not clear them.
   const [typed, setTyped] = React.useState({ vehicle: initial.vehicle, concern: '', name: '', phone: '' })
   const type = (key: keyof typeof typed) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setTyped(t => ({ ...t, [key]: e.target.value }))
-  const first = React.useRef(true)
 
   const chosen = services.find(s => s.slug === service) ?? null
   const fixedShop = chosen?.shopId ?? null
@@ -37,22 +33,43 @@ export function BookForm({ shops, services, initial, initialDays }: {
     if (fixedShop && fixedShop !== shopId) setShopId(fixedShop)
   }, [fixedShop, shopId])
 
-  // Open times depend on the shop, the visit kind and how long the service takes.
-  React.useEffect(() => {
-    if (first.current) { first.current = false; return }
-    startLoading(async () => {
-      const next = await loadOpenDays({ shopId: shop.id, kind, serviceSlug: service })
-      setDays(next)
-      setAt(current => (next.some(d => d.times.some(t => t.iso === current)) ? current : next[0]?.times[0]?.iso ?? ''))
+  // Keep times, selection and any read failure tied to one availability request.
+  const [attempt, retry] = React.useState(0)
+  const [view, setView] = React.useState({
+    request: { shopId: shop.id, kind, serviceSlug: service, attempt, refusal: null as BookingState | null, preferred: '', reselect: false },
+    days: initialDays, status: 'ready' as 'ready' | 'loading' | 'failed',
+    at: initialDays.some(d => d.times.some(t => t.iso === initial.at)) ? initial.at : initialDays[0]?.times[0]?.iso ?? '',
+  })
+  const { request } = view
+  const refused = !state.ok && state.field === 'startsAt' && state !== request.refusal
+  // React discards this render and retries before the old times can be clicked.
+  if (refused || request.shopId !== shop.id || request.kind !== kind || request.serviceSlug !== service || request.attempt !== attempt) {
+    setView({
+      request: { shopId: shop.id, kind, serviceSlug: service, attempt, refusal: refused ? state : request.refusal,
+        preferred: refused ? '' : view.at || request.preferred,
+        reselect: refused || (attempt !== request.attempt && request.reselect) },
+      days: [], status: 'loading', at: '',
     })
-  }, [shop.id, kind, service])
-
-  // A refused time (someone else took it) reloads what is still open.
+  }
+  const { days, at } = view
+  const loading = view.status === 'loading'
+  const setAt = (iso: string) => setView(current => current.request === request ? { ...current, at: iso } : current)
   React.useEffect(() => {
-    if (state.ok || state.field !== 'startsAt') return
-    startLoading(async () => setDays(await loadOpenDays({ shopId: shop.id, kind, serviceSlug: service })))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state])
+    if (!loading) return
+    let live = true
+    const { shopId, kind, serviceSlug } = request
+    loadOpenDays({ shopId, kind, serviceSlug }).then(next => {
+      if (!live) return
+      setView(current => current.request !== request ? current : {
+        request, days: next, status: 'ready',
+        at: next.some(d => d.times.some(t => t.iso === request.preferred)) ? request.preferred
+          : request.reselect ? '' : next[0]?.times[0]?.iso ?? '',
+      })
+    }).catch(() => {
+      if (live) setView(current => current.request === request ? { ...current, status: 'failed' } : current)
+    })
+    return () => { live = false }
+  }, [request, loading])
 
   // The confirmation replaces a long form, so bring it to the top of the screen; a refused submit goes to the first field to fix.
   const done = React.useRef<HTMLDivElement>(null)
@@ -137,8 +154,10 @@ export function BookForm({ shops, services, initial, initialDays }: {
       {/* The shop's zone is said once in the legend instead of on every time button. */}
       <fieldset aria-busy={loading}>
         <legend className="sf-label mb-1 text-[16px]">Appointment time{zone ? <span className="sf-dim font-normal"> ({zone}, the shop's time)</span> : null}</legend>
-        {days.length ? (
-          <div className={loading ? 'opacity-60' : ''}>
+        {view.status === 'failed' ? (
+          <p role="alert">Open times could not be loaded. <button type="button" className="sf-btn-line" onClick={() => retry(n => n + 1)}>Try again</button></p>
+        ) : days.length ? (
+          <div>
             <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap" role="tablist" aria-label="Day">
               {days.map(d => (
                 <button key={d.date} type="button" role="tab" aria-selected={d.date === day?.date} onClick={() => setAt(d.times[0].iso)} className="sf-btn-line whitespace-nowrap !px-2 text-[16px] sm:!px-3">{d.label}</button>
@@ -155,7 +174,7 @@ export function BookForm({ shops, services, initial, initialDays }: {
         ) : (
           <p className="text-[16px]">{loading ? 'Loading open times.' : <>No open times online for this choice in the next days. Try drop off, or call {shop.name}{shop.phone ? <> on <span className="sf-num">{shop.phone}</span></> : null}.</>}</p>
         )}
-        {state.field === 'startsAt' && state.message ? <p role="alert" className="sf-error mt-2 text-[15px]">{state.message}</p> : null}
+        {!at && request.reselect && state.field === 'startsAt' && state.message ? <p role="alert" className="sf-error mt-2 text-[15px]">{state.message}</p> : null}
       </fieldset>
 
       <div>
