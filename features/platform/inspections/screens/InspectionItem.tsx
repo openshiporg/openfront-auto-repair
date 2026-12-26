@@ -24,6 +24,22 @@ function derive(spec: Spec | null, values: number[]) {
   return worst;
 }
 
+// Keep the reading, grade and override together: a reason cannot safely be
+// transferred to another technician's measurements. Notes are independent.
+function savedFinding(item: ItemView) {
+  const values: Record<string, string> = Object.fromEntries((item.measurements ?? []).map(m => [m.position ?? '', String(m.value)]));
+  const automatic = item.condition === 'not_inspected' ||
+    (item.condition === item.derivedCondition && Boolean(item.measurements?.length) && Boolean(item.templateItem?.measurement));
+  return { values, condition: automatic ? '' : item.condition, reason: item.overrideReason };
+}
+
+type Finding = ReturnType<typeof savedFinding>;
+function sameFinding(a: Finding, b: Finding) {
+  if (a.condition !== b.condition || a.reason !== b.reason) return false;
+  const reading = (v?: string) => v ? Number(v) : null;
+  return [...Object.keys(a.values), ...Object.keys(b.values)].every(p => reading(a.values[p]) === reading(b.values[p]));
+}
+
 const CHOICES = [
   { v: 'green', l: 'Good', dot: 'bg-emerald-500' },
   { v: 'yellow', l: 'Soon', dot: 'bg-amber-500' },
@@ -36,19 +52,33 @@ export function ItemCard({ item, editable }: { item: ItemView; editable: boolean
   const t = item.templateItem;
   const spec = t?.measurement ?? null;
   const positions = spec?.positions?.length ? spec.positions : spec ? [''] : [];
-  const initial = Object.fromEntries((item.measurements ?? []).map(m => [m.position ?? '', String(m.value)]));
-  const [values, setValues] = React.useState<Record<string, string>>(initial);
-  const [condition, setCondition] = React.useState(item.condition === 'not_inspected' ? '' : item.condition);
+  const saved = savedFinding(item);
+  const [base, setBase] = React.useState({ version: item.version, finding: saved, notes: item.notes });
+  const [finding, setFinding] = React.useState(saved);
   const [notes, setNotes] = React.useState(item.notes);
-  const [reason, setReason] = React.useState(item.overrideReason);
-  const save = useCommand('recordInspectionItem', ['/dashboard/platform/inspections']);
+  const [conflict, setConflict] = React.useState(false);
+  const save = useCommand<{ id: string; version: number }>('recordInspectionItem', ['/dashboard/platform/inspections']);
+  const { values, condition, reason } = finding;
+
+  // The page keeps this card mounted across refreshes. Never silently pair a
+  // conflicting local edit with the newer expectedVersion.
+  if (item.version > base.version) {
+    const keepFinding = !sameFinding(finding, base.finding) && !sameFinding(finding, saved);
+    const keepNotes = notes !== base.notes && notes !== item.notes;
+    if (!keepFinding) setFinding(saved);
+    if (!keepNotes) setNotes(item.notes);
+    setConflict((keepFinding && (conflict || !sameFinding(saved, base.finding))) ||
+      (keepNotes && (conflict || item.notes !== base.notes)));
+    setBase({ version: item.version, finding: saved, notes: item.notes });
+  }
   const numbers = positions.map(p => values[p]).filter(v => v !== undefined && v !== '').map(v => Number.parseInt(v, 10)).filter(Number.isSafeInteger);
   const derived = derive(spec, numbers);
   const chosen = condition || derived || '';
   const needsReason = Boolean(derived && condition && condition !== derived);
   const photoOn = t?.photoRequiredOn ?? [];
   const needsPhoto = photoOn.includes(item.condition) && !item.mediaCount;
-  const dirty = JSON.stringify(values) !== JSON.stringify(initial) || condition !== (item.condition === 'not_inspected' ? '' : item.condition) || notes !== item.notes || reason !== item.overrideReason;
+  const dirty = !sameFinding(finding, saved) || notes !== item.notes;
+  const blocked = save.pending || base.version !== item.version || conflict || !chosen || (needsReason && !reason.trim());
 
   return (
     <div className="space-y-3 rounded-lg border p-3">
@@ -69,30 +99,51 @@ export function ItemCard({ item, editable }: { item: ItemView; editable: boolean
       ) : (
         <form className="space-y-3" onSubmit={e => {
           e.preventDefault();
-          save.run({ input: { resultId: item.id, expectedVersion: item.version, condition: chosen || undefined, measurements: positions.filter(p => values[p] !== undefined && values[p] !== '').map(p => ({ ...(p ? { position: p } : {}), value: Number.parseInt(values[p], 10) })), notes, overrideReason: needsReason ? reason : undefined } });
+          if (blocked) return;
+          const measurements = positions.filter(p => values[p] !== undefined && values[p] !== '')
+            .map(p => ({ ...(p ? { position: p } : {}), value: Number.parseInt(values[p], 10) }));
+          const input = { resultId: item.id, expectedVersion: item.version, condition: chosen, measurements, notes, overrideReason: needsReason ? reason : undefined };
+          save.run({ input }, receipt => {
+            // Compare subsequent typing with the submitted draft only after
+            // acknowledgement, never just because a photo bumped the version.
+            if (receipt?.id === item.id && receipt.version === item.version + 1) {
+              setBase(prev => prev.version === item.version ? { version: item.version, finding, notes } : prev);
+            }
+          });
         }}>
           {positions.length ? (
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {positions.map(p => (
                 <label key={p || 'value'} className="block space-y-1 text-xs text-muted-foreground">{p || 'Reading'} ({spec?.unit})
-                  <input className={inputClass} inputMode="numeric" value={values[p] ?? ''} onChange={e => setValues({ ...values, [p]: e.target.value.replace(/\D/g, '').slice(0, 5) })} />
+                  <input className={inputClass} inputMode="numeric" value={values[p] ?? ''} onChange={e => setFinding({ ...finding, values: { ...values, [p]: e.target.value.replace(/\D/g, '').slice(0, 5) } })} />
                 </label>
               ))}
             </div>
           ) : null}
           <div className="inline-flex flex-wrap gap-1 rounded-lg bg-muted p-1">
             {CHOICES.map(c => (
-              <button key={c.v} type="button" aria-pressed={chosen === c.v} onClick={() => setCondition(c.v === condition ? '' : c.v)}
+              <button key={c.v} type="button" aria-pressed={chosen === c.v} onClick={() => setFinding({ ...finding, condition: c.v === condition || c.v === derived ? '' : c.v, reason: '' })}
                 className={cn('inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-medium', chosen === c.v ? 'bg-background shadow-sm' : 'text-muted-foreground')}>
                 <span className={cn('size-2 rounded-full', c.dot)} />{c.l}
               </button>
             ))}
           </div>
           {derived ? <p className="text-xs text-muted-foreground">The readings say {derived}.</p> : null}
-          {needsReason ? <input className={inputClass} value={reason} onChange={e => setReason(e.target.value)} placeholder={`Why ${condition}, not ${derived}?`} /> : null}
+          {needsReason ? <input className={inputClass} value={reason} onChange={e => setFinding({ ...finding, reason: e.target.value })} placeholder={`Why ${condition}, not ${derived}?`} /> : null}
           <textarea className={cn(inputClass, 'h-16 py-2')} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Notes for the customer and the advisor" />
+          {conflict ? (
+            <div role="alert" className="space-y-2 text-sm">
+              <p>This item changed elsewhere. Review your edits before saving.</p>
+              <p>Latest: {CHOICES.find(c => c.v === item.condition)?.l ?? 'Not inspected'}
+                {item.measurements?.map(m => <span key={m.position ?? ''}> · {m.position} {m.value} {m.unit}</span>)}
+                {item.overrideReason && <> · {item.overrideReason}</>} · {item.notes || 'No notes'}
+              </p>
+              <button type="button" className={pillClass} onClick={() => { setFinding(saved); setNotes(item.notes); setConflict(false); }}>Use latest</button>
+              <button type="button" className={pillClass} onClick={() => setConflict(false)}>Keep my edits</button>
+            </div>
+          ) : null}
           <div className="flex flex-wrap items-center gap-2">
-            <button className={cn(pillClass, dirty && 'bg-primary text-primary-foreground')} disabled={save.pending || !chosen || (needsReason && !reason.trim())}>{save.pending ? 'Saving' : 'Save'}</button>
+            <button className={cn(pillClass, dirty && 'bg-primary text-primary-foreground')} disabled={blocked}>{save.pending ? 'Saving' : 'Save'}</button>
             <PhotoButton resultId={item.id} />
             <FormError error={save.error} />
           </div>
